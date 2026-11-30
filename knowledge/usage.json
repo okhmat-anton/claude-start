@@ -155,6 +155,14 @@
   },
   "shown": 1
  },
+ "app-update-required-gate": {
+  "applied": 0,
+  "last_shown": "2026-11-30",
+  "projects": {
+   "gym-bro-3": 0
+  },
+  "shown": 1
+ },
  "architecture-mvc": {
   "applied": 1,
   "last_applied": "2026-10-30",
@@ -335,7 +343,7 @@
  "codemod-after-formatter-hook": {
   "applied": 12,
   "last_applied": "2026-11-26",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "ai-business-advisor-websites": 0,
@@ -354,7 +362,7 @@
    "video-blade-2": 6,
    "video-blade-test": 0
   },
-  "shown": 65
+  "shown": 66
  },
  "complaint-history-mining": {
   "applied": 0,
@@ -730,7 +738,7 @@
  "feature-existence-check": {
   "applied": 3,
   "last_applied": "2026-10-23",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "babber-music": 0,
    "calibri": 0,
@@ -741,7 +749,7 @@
    "tasks": 0,
    "video-blade-2": 2
   },
-  "shown": 19
+  "shown": 20
  },
  "feed-order-time-keyset": {
   "applied": 0,
@@ -828,7 +836,7 @@
  "guard-hook-command-parsing": {
   "applied": 3,
   "last_applied": "2026-11-29",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "ai-business-advisor-websites": 0,
@@ -841,7 +849,7 @@
    "tech": 0,
    "video-blade-2": 0
   },
-  "shown": 34
+  "shown": 35
  },
  "guard-hook-testing": {
   "applied": 4,
@@ -1014,7 +1022,7 @@
  "knowledge-clone-autostash-conflict": {
   "applied": 11,
   "last_applied": "2026-11-30",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "akm-news": 1,
@@ -1025,7 +1033,7 @@
    "protoss-app": 5,
    "tech": 1
   },
-  "shown": 19
+  "shown": 20
  },
  "label-claims-need-arithmetic": {
   "applied": 3,
@@ -1134,6 +1142,23 @@
    "video-blade-test": 0
   },
   "shown": 27
+ },
+ "live-activity-valid-at-zero": {
+  "applied": 0,
+  "last_shown": "2026-11-30",
+  "projects": {
+   "gym-bro-3": 0
+  },
+  "shown": 1
+ },
+ "live-activity-verify-without-fingers": {
+  "applied": 1,
+  "last_applied": "2026-11-30",
+  "last_shown": "2026-11-30",
+  "projects": {
+   "gym-bro-3": 0
+  },
+  "shown": 1
  },
  "live-update-assert-by-wait-step": {
   "applied": 0,
@@ -1394,7 +1419,7 @@
  "names-bypass-id-filter": {
   "applied": 1,
   "last_applied": "2026-11-22",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "babber-music": 0,
@@ -1403,7 +1428,13 @@
    "processor": 0,
    "protoss-app": 0
   },
-  "shown": 15
+  "shown": 16
+ },
+ "native-event-to-webview-is-a-hint": {
+  "applied": 1,
+  "last_applied": "2026-11-30",
+  "projects": {},
+  "shown": 0
  },
  "new-action-in-nowrap-row": {
   "applied": 2,
@@ -1603,7 +1634,7 @@
  "pipe-tail-hides-exit-code": {
   "applied": 10,
   "last_applied": "2026-11-29",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "ai-business-advisor-websites": 0,
@@ -1617,7 +1648,7 @@
    "protos-1": 0,
    "protoss-app": 4
   },
-  "shown": 47
+  "shown": 48
  },
  "pixel-server-event-dedup": {
   "applied": 0,
@@ -2492,11 +2523,11 @@
  "timer-state-from-wall-clock": {
   "applied": 1,
   "last_applied": "2026-11-23",
-  "last_shown": "2026-11-27",
+  "last_shown": "2026-11-30",
   "projects": {
    "gym-bro-3": 0
   },
-  "shown": 3
+  "shown": 4
  },
  "title-dedupe-full-name": {
   "applied": 0,
@@ -2719,7 +2750,8 @@
   "shown": 2
  },
  "zsh-var-command-no-split": {
-  "applied": 0,
+  "applied": 1,
+  "last_applied": "2026-11-30",
   "last_shown": "2026-11-29",
   "projects": {
    "5-axis": 0,
