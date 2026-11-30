@@ -2,9 +2,9 @@
 name: zsh-var-command-no-split
 description: В zsh команда в переменной ($CMD run …) не разбивается на слова и молча падает «command not found» — пиши команду целиком или массивом
 stack: [any]
-status: candidate
+status: mature
 created: 2026-10-11
-seen_in: [video-blade-2]
+seen_in: [video-blade-2, gym-bro-3]
 triggers:
   keywords: [zsh, command not found, переменная с командой, 0 кадров, пустой вывод]
   commands: ['\$[A-Z_]+ (run|shot|open) ']
@@ -19,3 +19,4 @@ triggers:
 - в zsh незакавыченная переменная не разбивается на слова: команду пиши целиком или массивом `cmd=(node …); "${cmd[@]}"`;
 - фильтруя вывод через grep, не глуши stderr — иначе падение выглядит как пустой результат;
 - признак: вызов `$VAR …` после `VAR="прог аргумент"` и подозрительно пустой вывод.
+- то же в цикле: `for t in "a b c"; do set -- $t` оставляет в `$1` всю строку — передавай части отдельными аргументами.
