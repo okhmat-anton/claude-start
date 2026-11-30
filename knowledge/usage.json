@@ -51,21 +51,22 @@
  "agent-interaction": {
   "applied": 8,
   "last_applied": "2026-11-23",
-  "last_shown": "2026-11-27",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
+   "babber-music": 0,
    "gym-bro-3": 0,
    "planning": 1,
    "protoss-app": 0,
    "video-blade-2": 5,
    "video-blade-test": 0
   },
-  "shown": 24
+  "shown": 25
  },
  "agent-oneoff-script": {
   "applied": 8,
   "last_applied": "2026-11-26",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "akm-news": 0,
@@ -87,12 +88,12 @@
    "video-blade-2": 2,
    "video-blade-test": 0
   },
-  "shown": 126
+  "shown": 128
  },
  "agent-shell-state": {
   "applied": 7,
   "last_applied": "2026-11-13",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "3d-printer": 0,
    "5-axis": 0,
@@ -100,6 +101,7 @@
    "ads": 0,
    "ai-business-advisor-websites": 0,
    "akm-news": 0,
+   "babber-music": 0,
    "calibri": 0,
    "clean-run": 0,
    "divani": 0,
@@ -117,7 +119,7 @@
    "video-blade-2": 5,
    "video-blade-test": 0
   },
-  "shown": 100
+  "shown": 102
  },
  "api-discovery": {
   "applied": 1,
@@ -149,19 +151,20 @@
  },
  "app-store-connect": {
   "applied": 0,
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "gym-bro-3": 0
   },
-  "shown": 1
+  "shown": 2
  },
  "app-update-required-gate": {
   "applied": 0,
   "last_shown": "2026-11-30",
   "projects": {
+   "babber-music": 0,
    "gym-bro-3": 0
   },
-  "shown": 1
+  "shown": 2
  },
  "architecture-mvc": {
   "applied": 1,
@@ -195,7 +198,7 @@
  "autofix-hook-import-order": {
   "applied": 8,
   "last_applied": "2026-10-18",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "_src": 0,
@@ -211,15 +214,16 @@
    "video-blade-2": 7,
    "video-blade-test": 0
   },
-  "shown": 59
+  "shown": 60
  },
  "bisect-by-patched-page-copies": {
   "applied": 0,
-  "last_shown": "2026-11-13",
+  "last_shown": "2026-11-30",
   "projects": {
+   "gym-bro-3": 0,
    "planning": 0
   },
-  "shown": 1
+  "shown": 2
  },
  "blind-judge-anchors": {
   "applied": 6,
@@ -362,7 +366,7 @@
    "video-blade-2": 6,
    "video-blade-test": 0
   },
-  "shown": 66
+  "shown": 67
  },
  "complaint-history-mining": {
   "applied": 0,
@@ -410,6 +414,15 @@
    "protoss-app": 0
   },
   "shown": 3
+ },
+ "contract-test-from-other-side-source": {
+  "applied": 1,
+  "last_applied": "2026-11-30",
+  "last_shown": "2026-11-30",
+  "projects": {
+   "gym-bro-3": 0
+  },
+  "shown": 1
  },
  "credentials-stay-with-owner": {
   "applied": 1,
@@ -505,7 +518,7 @@
  "deploy-command-alone": {
   "applied": 2,
   "last_applied": "2026-11-14",
-  "last_shown": "2026-11-28",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "ai-business-advisor-websites": 0,
@@ -513,7 +526,7 @@
    "gym-bro-3": 0,
    "planning": 1
   },
-  "shown": 18
+  "shown": 19
  },
  "design-mock-single-storyline": {
   "applied": 0,
@@ -546,7 +559,7 @@
  "dev-vs-pinned-deps": {
   "applied": 1,
   "last_applied": "2026-11-29",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "3d-printer": 0,
    "5-axis": 0,
@@ -570,7 +583,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 92
+  "shown": 93
  },
  "dialog-text-survives-close": {
   "applied": 1,
@@ -602,11 +615,11 @@
    "macbook-fix-keyboard": 0,
    "protoss-app": 0
   },
-  "shown": 8
+  "shown": 9
  },
  "embedded-postgres-when-docker-stuck": {
   "applied": 0,
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "ai-business-advisor-websites": 0,
    "akm-news": 0,
@@ -616,7 +629,7 @@
    "planning": 0,
    "protoss-app": 0
   },
-  "shown": 19
+  "shown": 20
  },
  "empty-field-default-not-refusal": {
   "applied": 0,
@@ -671,7 +684,7 @@
  },
  "escape-default-stops-media": {
   "applied": 0,
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "babber-music": 0,
    "calibri": 0,
@@ -685,7 +698,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 36
+  "shown": 37
  },
  "eval-cases-invariants-new-field": {
   "applied": 0,
@@ -749,7 +762,7 @@
    "tasks": 0,
    "video-blade-2": 2
   },
-  "shown": 20
+  "shown": 21
  },
  "feed-order-time-keyset": {
   "applied": 0,
@@ -761,7 +774,7 @@
  },
  "fetch-login-redirect-cookie": {
   "applied": 0,
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "calibri": 0,
    "gym-bro-3": 0,
@@ -773,7 +786,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 46
+  "shown": 47
  },
  "field-second-write-path": {
   "applied": 0,
@@ -786,7 +799,7 @@
  "first-commit-sweeps-key-files": {
   "applied": 1,
   "last_applied": "2026-11-01",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "ai-business-advisor-websites": 0,
@@ -798,7 +811,7 @@
    "planning": 0,
    "protoss-app": 0
   },
-  "shown": 40
+  "shown": 41
  },
  "freecad": {
   "applied": 0,
@@ -878,12 +891,12 @@
    "planning": 0,
    "protoss-app": 0
   },
-  "shown": 16
+  "shown": 17
  },
  "headless-chrome-accept-language": {
   "applied": 1,
   "last_applied": "2026-10-29",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "babber-music": 0,
    "calibri": 0,
@@ -897,7 +910,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 44
+  "shown": 45
  },
  "headless-chrome-pdf": {
   "applied": 0,
@@ -1057,7 +1070,7 @@
  },
  "limit-rounds-down-in-person-units": {
   "applied": 0,
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "akm-news": 0,
@@ -1070,7 +1083,7 @@
    "protoss-app": 0,
    "training-3": 0
   },
-  "shown": 33
+  "shown": 34
  },
  "link-looks-like-link": {
   "applied": 0,
@@ -1092,7 +1105,7 @@
  },
  "lint-first-run": {
   "applied": 0,
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "app-design-2": 0,
@@ -1106,7 +1119,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 47
+  "shown": 48
  },
  "lint-rules-explicit-select": {
   "applied": 3,
@@ -1225,7 +1238,7 @@
  "long-work-progress-statuses": {
   "applied": 8,
   "last_applied": "2026-11-30",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "ai-business-advisor-websites": 0,
@@ -1243,7 +1256,7 @@
    "video-blade-2": 5,
    "video-blade-test": 0
   },
-  "shown": 50
+  "shown": 51
  },
  "look-both-viewports-share-session": {
   "applied": 1,
@@ -1343,7 +1356,7 @@
  "mock-two-states-fresh-and-demo": {
   "applied": 1,
   "last_applied": "2026-10-29",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "RobotsSimulator": 0,
    "babber-music": 0,
@@ -1351,7 +1364,7 @@
    "planning": 0,
    "protoss-app": 0
   },
-  "shown": 19
+  "shown": 20
  },
  "mockup-review-prune-variants": {
   "applied": 0,
@@ -1439,7 +1452,7 @@
  "new-action-in-nowrap-row": {
   "applied": 2,
   "last_applied": "2026-10-08",
-  "last_shown": "2026-11-28",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "calibri": 0,
@@ -1447,7 +1460,7 @@
    "planning": 0,
    "video-blade-2": 2
   },
-  "shown": 8
+  "shown": 9
  },
  "new-feature-visible-before-data": {
   "applied": 0,
@@ -1471,6 +1484,14 @@
    "video-blade-2": 0
   },
   "shown": 6
+ },
+ "no-answer-is-not-no-data": {
+  "applied": 0,
+  "last_shown": "2026-11-30",
+  "projects": {
+   "gym-bro-3": 0
+  },
+  "shown": 1
  },
  "no-build-in-live-dev-dir": {
   "applied": 4,
@@ -1597,12 +1618,12 @@
  "patch-script-anchors-vs-formatter": {
   "applied": 1,
   "last_applied": "2026-11-02",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "gym-bro-3": 0
   },
-  "shown": 8
+  "shown": 9
  },
  "payment-sandbox-means-test-key": {
   "applied": 0,
@@ -1648,7 +1669,7 @@
    "protos-1": 0,
    "protoss-app": 4
   },
-  "shown": 48
+  "shown": 49
  },
  "pixel-server-event-dedup": {
   "applied": 0,
@@ -1676,7 +1697,7 @@
  },
  "prod-data-ops": {
   "applied": 0,
-  "last_shown": "2026-11-25",
+  "last_shown": "2026-11-30",
   "projects": {
    "ai-business-advisor-websites": 0,
    "divani": 0,
@@ -1686,7 +1707,7 @@
    "scratchpad": 0,
    "video-blade-2": 0
   },
-  "shown": 26
+  "shown": 27
  },
  "prompt-field-reaches-model-test": {
   "applied": 2,
@@ -1775,7 +1796,7 @@
  "python-fastapi-vue": {
   "applied": 1,
   "last_applied": "2026-10-29",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "ai-business-advisor-websites": 0,
    "divani": 0,
@@ -1787,7 +1808,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 29
+  "shown": 30
  },
  "python-selenium-agent-worker": {
   "applied": 0,
@@ -1855,9 +1876,10 @@
  "regex-codemod-spans-functions": {
   "applied": 7,
   "last_applied": "2026-10-22",
-  "last_shown": "2026-11-27",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
+   "babber-music": 0,
    "calibri": 0,
    "frontend": 0,
    "gym-bro-3": 0,
@@ -1871,7 +1893,7 @@
    "video-blade-2": 7,
    "video-blade-test": 0
   },
-  "shown": 51
+  "shown": 53
  },
  "render-before-model-eval": {
   "applied": 4,
@@ -1895,7 +1917,7 @@
  "replay-review-scenario": {
   "applied": 5,
   "last_applied": "2026-11-03",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "babber-music": 0,
@@ -1909,7 +1931,7 @@
    "video-blade-2": 4,
    "video-blade-test": 0
   },
-  "shown": 42
+  "shown": 43
  },
  "rerender-keeps-typed-input": {
   "applied": 0,
@@ -1982,7 +2004,7 @@
  "review-budget-below-fold": {
   "applied": 11,
   "last_applied": "2026-11-12",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "akm-news": 1,
    "babber-music": 0,
@@ -1995,7 +2017,7 @@
    "video-blade-2": 8,
    "video-blade-test": 0
   },
-  "shown": 46
+  "shown": 47
  },
  "review-file-uploads": {
   "applied": 0,
@@ -2010,7 +2032,7 @@
  "review-frames-both-viewports": {
   "applied": 6,
   "last_applied": "2026-11-30",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "RobotsSimulator": 0,
    "akm-news": 1,
@@ -2023,7 +2045,7 @@
    "tech": 0,
    "video-blade-2": 3
   },
-  "shown": 26
+  "shown": 27
  },
  "review-loop-owner-decisions": {
   "applied": 8,
@@ -2049,7 +2071,7 @@
  "review-stand-db-timeout": {
   "applied": 10,
   "last_applied": "2026-11-12",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "akm-news": 1,
    "babber-music": 0,
@@ -2062,7 +2084,7 @@
    "video-blade-2": 8,
    "video-blade-test": 0
   },
-  "shown": 47
+  "shown": 48
  },
  "review-stand-state-drift": {
   "applied": 1,
@@ -2114,7 +2136,7 @@
  "rm-rf-not-in-command-chains": {
   "applied": 2,
   "last_applied": "2026-11-13",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "babber-music": 0,
@@ -2127,7 +2149,7 @@
    "tech": 0,
    "video-blade-2": 1
   },
-  "shown": 26
+  "shown": 27
  },
  "rule-change-stale-wording": {
   "applied": 8,
@@ -2147,7 +2169,7 @@
  },
  "run-once-objects-recreate-per-lifespan": {
   "applied": 0,
-  "last_shown": "2026-11-27",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "ai-business-advisor-websites": 0,
@@ -2155,7 +2177,7 @@
    "gym-bro-3": 0,
    "planning": 0
   },
-  "shown": 15
+  "shown": 16
  },
  "sales-playbook": {
   "applied": 2,
@@ -2326,7 +2348,7 @@
  "stale-server-process": {
   "applied": 4,
   "last_applied": "2026-11-01",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "ai-business-advisor-websites": 0,
    "akm-news": 0,
@@ -2346,7 +2368,7 @@
    "video-blade-2": 1,
    "video-blade-test": 0
   },
-  "shown": 48
+  "shown": 49
  },
  "stand-copy-restart-before-record": {
   "applied": 5,
@@ -2401,7 +2423,7 @@
  },
  "stuck-binary-ue-processes": {
   "applied": 0,
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "ai-business-advisor-websites": 0,
@@ -2419,7 +2441,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 63
+  "shown": 64
  },
  "stuck-frame-check-the-transition-code": {
   "applied": 0,
@@ -2457,14 +2479,15 @@
  },
  "term-collision-across-locales": {
   "applied": 0,
-  "last_shown": "2026-11-16",
+  "last_shown": "2026-11-30",
   "projects": {
+   "babber-music": 0,
    "gym-bro-3": 0,
    "planning": 0,
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 7
+  "shown": 8
  },
  "test-client-cookie-jar": {
   "applied": 0,
@@ -2485,7 +2508,7 @@
  },
  "testclient-sse-get-never-returns": {
   "applied": 0,
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-11-30",
   "projects": {
    "RobotsSimulator": 0,
    "ai-business-advisor-websites": 0,
@@ -2495,21 +2518,21 @@
    "planning": 0,
    "processor": 0
   },
-  "shown": 16
+  "shown": 17
  },
  "tests-observable-behavior": {
   "applied": 1,
   "last_applied": "2026-10-09",
-  "last_shown": "2026-11-25",
+  "last_shown": "2026-11-30",
   "projects": {
    "gym-bro-3": 0,
    "video-blade-2": 1
   },
-  "shown": 6
+  "shown": 7
  },
  "tests-shared-db-own-data": {
   "applied": 0,
-  "last_shown": "2026-11-27",
+  "last_shown": "2026-11-30",
   "projects": {
    "5-axis": 0,
    "RobotsSimulator": 0,
@@ -2518,7 +2541,7 @@
    "gym-bro-3": 0,
    "planning": 0
   },
-  "shown": 12
+  "shown": 13
  },
  "timer-state-from-wall-clock": {
   "applied": 1,
@@ -2555,6 +2578,15 @@
    "video-blade-test": 0
   },
   "shown": 29
+ },
+ "two-sides-one-timer-revision-number": {
+  "applied": 1,
+  "last_applied": "2026-11-30",
+  "last_shown": "2026-11-30",
+  "projects": {
+   "gym-bro-3": 0
+  },
+  "shown": 1
  },
  "ui-silent-failures": {
   "applied": 2,
@@ -2638,11 +2670,12 @@
  },
  "video-asset-library-curation": {
   "applied": 0,
-  "last_shown": "2026-11-03",
+  "last_shown": "2026-11-30",
   "projects": {
+   "babber-music": 0,
    "video-blade-2": 0
   },
-  "shown": 6
+  "shown": 7
  },
  "video-cost-accounting": {
   "applied": 0,
