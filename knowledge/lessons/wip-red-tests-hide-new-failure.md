@@ -7,7 +7,7 @@ created: 2026-11-30
 seen_in: [gym-bro-3]
 triggers:
   keywords: [упавш тест, красн тест, незакоммич, один файл тест, рабочем дереве, закрепл строк]
-  commands: ['git commit .*', 'node --test tests/[\\w-]+\\.test']
+  commands: ['node --test tests/[\\w-]+\\.test']
   errors: []
   paths: []
 ---
