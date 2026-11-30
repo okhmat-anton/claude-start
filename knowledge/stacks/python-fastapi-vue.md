@@ -13,6 +13,8 @@ triggers:
 Конвенции, проверенные в проектах пользователя.
 
 ## Backend
+- Тестовый клиент (`fastapi.testclient`, Starlette 1.x) ставится пакетом `httpx2`: с прежним `httpx` тесты проходят,
+  но каждый прогон печатает `StarletteDeprecationWarning` (проверено 29.11.2026: fastapi 0.165, starlette 1.10).
 - Структура: `app/{api,core,db,models,schemas,services,tasks,utils}`.
 - Сервисы — функциональный стиль (модуль с top-level `async def`), классы только
   для Pydantic-схем и SQLAlchemy-моделей; `from __future__ import annotations`,
