@@ -1807,5 +1807,7 @@
   {
     "unit": "freecad",
     "command": "/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd parts/frame.py"
-  }
+  },
+  {"unit": "zsh-pipestatus-lowercase", "command": "make lint 2>&1 | tail -3; echo \"exit=${PIPESTATUS[0]}\""},
+  {"unit": "research-in-background-while-asking", "prompt": "владелец ответил «сделай как в Spotify» — нужна опись образца по первоисточникам, пока задаю вопросы по одному"}
 ]
