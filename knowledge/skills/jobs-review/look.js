@@ -454,6 +454,9 @@ async function main() {
           nativeVirtualKeyCode: code, modifiers };
         await cdp.send("Input.dispatchKeyEvent", { type: text && !modifiers ? "keyDown" : "rawKeyDown", ...key, text: modifiers ? "" : text });
         await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...key });
+        // Escape в headless Chrome прячет страницу (document.visibilityState = hidden): кадры и таймеры стоят, переходы Vue
+        // висят — следующий лист открывается невидимым и «не закрывается» (01.12.2026). Вернуть страницу на передний план.
+        await cdp.send("Page.bringToFront");
         await sleep(300);
         await settle(6000);
         return { ok: true, info: [`нажата ${s.press}`] };
