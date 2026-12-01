@@ -590,16 +590,16 @@
   "shown": 94
  },
  "dialog-text-survives-close": {
-  "applied": 1,
-  "last_applied": "2026-10-21",
-  "last_shown": "2026-11-27",
+  "applied": 2,
+  "last_applied": "2026-12-01",
+  "last_shown": "2026-12-01",
   "projects": {
    "gym-bro-3": 0,
    "macbook-fix-keyboard": 0,
    "planning": 0,
    "video-blade-2": 1
   },
-  "shown": 11
+  "shown": 12
  },
  "discard-button-named-by-action": {
   "applied": 0,
@@ -1091,8 +1091,9 @@
   "shown": 36
  },
  "link-looks-like-link": {
-  "applied": 0,
-  "last_shown": "2026-11-29",
+  "applied": 1,
+  "last_applied": "2026-12-01",
+  "last_shown": "2026-12-01",
   "projects": {
    "5-axis": 0,
    "akm-news": 0,
@@ -1106,7 +1107,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 25
+  "shown": 26
  },
  "lint-first-run": {
   "applied": 0,
@@ -1148,7 +1149,7 @@
  "list-action-returns-to-card": {
   "applied": 2,
   "last_applied": "2026-10-12",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-12-01",
   "projects": {
    "calibri": 0,
    "gym-bro-3": 0,
@@ -1159,7 +1160,7 @@
    "video-blade-2": 2,
    "video-blade-test": 0
   },
-  "shown": 27
+  "shown": 28
  },
  "live-activity-valid-at-zero": {
   "applied": 0,
@@ -1752,13 +1753,13 @@
  "prompt-numbers-carry-their-count": {
   "applied": 1,
   "last_applied": "2026-11-22",
-  "last_shown": "2026-11-25",
+  "last_shown": "2026-12-01",
   "projects": {
    "gym-bro-3": 0,
    "planning": 0,
    "protoss-app": 0
   },
-  "shown": 6
+  "shown": 7
  },
  "proposal-numbers-explicit": {
   "applied": 2,
@@ -2002,7 +2003,7 @@
  },
  "revert-from-journal-not-live": {
   "applied": 0,
-  "last_shown": "2026-11-27",
+  "last_shown": "2026-12-01",
   "projects": {
    "5-axis": 0,
    "akm-news": 0,
@@ -2011,7 +2012,7 @@
    "processor": 0,
    "video-blade-2": 0
   },
-  "shown": 13
+  "shown": 14
  },
  "review-brief-lists-stand-refusals": {
   "applied": 1,
@@ -2123,7 +2124,7 @@
  "review-stand-synthetic-export": {
   "applied": 1,
   "last_applied": "2026-10-09",
-  "last_shown": "2026-11-23",
+  "last_shown": "2026-12-01",
   "projects": {
    "calibri": 0,
    "gym-bro-3": 0,
@@ -2132,7 +2133,7 @@
    "video-blade-2": 1,
    "video-blade-test": 0
   },
-  "shown": 8
+  "shown": 9
  },
  "review-tool-native-select": {
   "applied": 2,
@@ -2251,7 +2252,7 @@
  "second-stand-during-review": {
   "applied": 1,
   "last_applied": "2026-10-23",
-  "last_shown": "2026-11-24",
+  "last_shown": "2026-12-01",
   "projects": {
    "calibri": 0,
    "gym-bro-3": 0,
@@ -2259,7 +2260,7 @@
    "tech": 0,
    "video-blade-2": 1
   },
-  "shown": 6
+  "shown": 7
  },
  "secret-in-scheduled-agent-prompts": {
   "applied": 0,
@@ -2282,9 +2283,9 @@
   "shown": 13
  },
  "simplifier-parallel-with-visual-review": {
-  "applied": 2,
-  "last_applied": "2026-11-30",
-  "last_shown": "2026-11-29",
+  "applied": 3,
+  "last_applied": "2026-12-01",
+  "last_shown": "2026-12-01",
   "projects": {
    "5-axis": 0,
    "akm-news": 1,
@@ -2292,7 +2293,7 @@
    "gym-bro-3": 0,
    "protoss-app": 0
   },
-  "shown": 5
+  "shown": 6
  },
  "simulation-plausibility": {
   "applied": 0,
@@ -2607,6 +2608,14 @@
   },
   "shown": 31
  },
+ "tool-written-escapes": {
+  "applied": 0,
+  "last_shown": "2026-12-01",
+  "projects": {
+   "gym-bro-3": 0
+  },
+  "shown": 1
+ },
  "two-sides-one-timer-revision-number": {
   "applied": 1,
   "last_applied": "2026-11-30",
@@ -2639,13 +2648,13 @@
  "units-in-text-as-tokens": {
   "applied": 1,
   "last_applied": "2026-10-29",
-  "last_shown": "2026-11-29",
+  "last_shown": "2026-12-01",
   "projects": {
    "ai-business-advisor-websites": 0,
    "calibri": 0,
    "gym-bro-3": 0
   },
-  "shown": 9
+  "shown": 10
  },
  "untracked-build-artifacts": {
   "applied": 0,
