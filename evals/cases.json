@@ -1484,7 +1484,18 @@
       "confirmed": "claude-haiku-5-5",
       "prompt": "Добавь в форму входа кнопку «Показать пароль» и поправь отступы"
     },
-    "deny": true
+    "deny": false
+  },
+  {
+    "gate": {
+      "min": "Opus",
+      "models": [
+        "claude-haiku-5-5"
+      ],
+      "confirmed": "claude-haiku-5-5",
+      "prompt": "Another Claude session sent a message: [Subagent hand-back] The French translation is in out/fr.json and passes the check. Counts: exercises 134 of 134."
+    },
+    "deny": false
   },
   {
     "gate": {
