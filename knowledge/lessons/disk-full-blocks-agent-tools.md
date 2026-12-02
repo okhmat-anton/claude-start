@@ -2,13 +2,13 @@
 name: disk-full-blocks-agent-tools
 description: Диск полон — команды агента не запускаются: df до долгой работы, свой браузер удаляет профиль, сборки убирать сразу, на полном диске не писать файлы
 stack: [any]
-status: candidate
+status: mature
 created: 2026-11-22
-seen_in: [gym-bro-3]
+seen_in: [gym-bro-3, babber-music]
 triggers:
-  keywords: [диск полон, место на диске, ENOSPC, no space left, DerivedData, --user-data-dir, mkdtemp, симулятор]
-  commands: ['xcodebuild', 'xcrun simctl', '--user-data-dir', 'mkdtemp']
-  errors: ['No space left on device', 'ENOSPC', 'disk is full']
+  keywords: [диск полон, место на диске, ENOSPC, no space left, DerivedData, --user-data-dir, mkdtemp, симулятор, эмулятор, userdata]
+  commands: ['xcodebuild', 'xcrun simctl', '--user-data-dir', 'mkdtemp', 'emulator -avd']
+  errors: ['No space left on device', 'ENOSPC', 'disk is full', 'Not enough space to create userdata partition']
   paths: ['**/cdp*.mjs', '**/look.js']
 ---
 # Полный диск останавливает агента целиком — место проверяют до, а не после
@@ -29,3 +29,6 @@ triggers:
 - Пока диск полон — не писать и не править файлы (запись может обнулить файл) и предупредить о том же агента;
   удалять только своё, чужие кэши — словом владельца.
 - Признак: `zsh: no space left on device` в конце вывода команды, которая сама отработала.
+- Цифры для плана (повтор, 02.12.2026): первая загрузка нового симулятора iPhone — около 4,7 ГБ; эмулятору
+  Android на первую загрузку нужно 7,4 ГБ под userdata. До `simctl boot` нового устройства и `emulator -avd` —
+  `df -h`; бери уже загруженное устройство, а не новое; не хватает на оба — скажи владельцу, что проверишь позже.
