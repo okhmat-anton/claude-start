@@ -2,11 +2,11 @@
 name: autofix-hook-import-order
 description: Автофикс-хук (ruff --fix) стирает импорт, добавленный раньше использования, между пошаговыми правками — сначала использование, потом импорт
 stack: [any]
-status: candidate
+status: mature
 created: 2026-09-24
-seen_in: [video-blade-2]
+seen_in: [video-blade-2, babber-music]
 triggers:
-  keywords: [ruff, hook, autofix, unused import, NameError, PostToolUse, F821, импорт пропал]
+  keywords: [ruff, hook, autofix, unused import, NameError, PostToolUse, F821, импорт пропал, likely a formatter, hook modified]
   commands: ['ruff\s+(check|format)', 'make\s+(lint|format)']
   errors: ['F821', 'NameError: name .* is not defined']
   paths: []

@@ -1846,5 +1846,21 @@
  {
   "unit": "parallel-client-by-contract",
   "prompt": "сервер и клиент первой версии делаем параллельно: клиент отдать второму агенту по договору API"
+ },
+ {
+  "unit": "style-base-search-untruncated",
+  "prompt": "перед вопросом владельцу проверь базу стиля: grep по style-base, вдруг правило уже отвечает"
+ },
+ {
+  "unit": "real-content-before-visual-review",
+  "prompt": "перед взглядом Джобса залить на стенд настоящие песни владельца вместо пробного каталога"
+ },
+ {
+  "unit": "client-id-caps-need-network-cap",
+  "prompt": "потолки прослушиваний на гостя по X-Device: как не дать накрутить сменой id устройства"
+ },
+ {
+  "unit": "sh-pipefail-set-e-in-function",
+  "prompt": "скрипт резервной копии pg_dump | gzip в sh раз в сутки, ротация 14 дней"
  }
 ]
