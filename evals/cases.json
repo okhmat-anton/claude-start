@@ -1918,5 +1918,20 @@
     "unit": "mobile-build-against-stand",
     "prompt": "собери приложение на телефон через ios-dev, чтобы владелец посмотрел жесты, оно ходит на рабочий сервер",
     "expect": "стенд|trap"
+  },
+  {
+    "unit": "webkit-back-snapshot-needs-gesture-on",
+    "prompt": "в приложении на iPhone при свайпе назад от края белый экран, потом подгрузка; жест выключаем allowsBackForwardNavigationGestures на шторках",
+    "expect": "распознавател|UIScreenEdgePan"
+  },
+  {
+    "unit": "ios-range-input-no-tap-to-seek",
+    "prompt": "на iPhone не работает перемотка — input type=range не прыгает туда, где нажал",
+    "expect": "pointer|getBoundingClientRect"
+  },
+  {
+    "unit": "stale-cache-hides-http-errors",
+    "prompt": "сделал память экрана stale-while-revalidate, теперь 404 не показывается — видны старые данные",
+    "expect": "сбое сети|статус"
   }
 ]

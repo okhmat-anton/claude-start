@@ -22,7 +22,7 @@
  "admin-links-to-app": {
   "applied": 1,
   "last_applied": "2026-10-29",
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
    "babber-music": 0,
    "calibri": 0,
@@ -35,7 +35,7 @@
    "tech": 0,
    "video-blade-2": 0
   },
-  "shown": 35
+  "shown": 36
  },
  "agent-docs-route-guard": {
   "applied": 1,
@@ -184,15 +184,16 @@
  "architecture-mvc": {
   "applied": 2,
   "last_applied": "2026-12-02",
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
+   "Opus-version": 0,
    "aw-white": 0,
    "babber-music": 1,
    "gym-bro-3": 0,
    "planning": 0,
    "video-blade-2": 0
   },
-  "shown": 5
+  "shown": 6
  },
  "auth-change-verification": {
   "applied": 1,
@@ -245,9 +246,10 @@
  "blind-judge-anchors": {
   "applied": 6,
   "last_applied": "2026-11-14",
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
    "5-axis": 0,
+   "Opus-version": 0,
    "claude-start": 0,
    "gym-bro-3": 1,
    "planning": 3,
@@ -256,7 +258,7 @@
    "training-3": 0,
    "video-blade-2": 0
   },
-  "shown": 30
+  "shown": 31
  },
  "branching-form-progress-pessimistic": {
   "applied": 0,
@@ -660,8 +662,9 @@
  },
  "embedded-postgres-when-docker-stuck": {
   "applied": 0,
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
+   "Opus-version": 0,
    "ai-business-advisor-websites": 0,
    "akm-news": 0,
    "babber-music": 0,
@@ -670,7 +673,7 @@
    "planning": 0,
    "protoss-app": 0
   },
-  "shown": 24
+  "shown": 25
  },
  "empty-field-default-not-refusal": {
   "applied": 0,
@@ -815,7 +818,7 @@
    "tasks": 0,
    "video-blade-2": 2
   },
-  "shown": 23
+  "shown": 24
  },
  "feed-order-time-keyset": {
   "applied": 0,
@@ -904,7 +907,7 @@
  "guard-hook-command-parsing": {
   "applied": 3,
   "last_applied": "2026-11-29",
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
    "5-axis": 0,
    "ai-business-advisor-websites": 0,
@@ -917,7 +920,7 @@
    "tech": 0,
    "video-blade-2": 0
   },
-  "shown": 36
+  "shown": 37
  },
  "guard-hook-testing": {
   "applied": 4,
@@ -1163,7 +1166,7 @@
  },
  "limit-rounds-down-in-person-units": {
   "applied": 0,
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
    "5-axis": 0,
    "akm-news": 0,
@@ -1177,7 +1180,7 @@
    "protoss-app": 0,
    "training-3": 0
   },
-  "shown": 40
+  "shown": 41
  },
  "link-looks-like-link": {
   "applied": 1,
@@ -1240,7 +1243,7 @@
  "list-action-returns-to-card": {
   "applied": 2,
   "last_applied": "2026-10-12",
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
    "babber-music": 0,
    "calibri": 0,
@@ -1252,7 +1255,7 @@
    "video-blade-2": 2,
    "video-blade-test": 0
   },
-  "shown": 29
+  "shown": 30
  },
  "live-activity-valid-at-zero": {
   "applied": 0,
@@ -1463,6 +1466,14 @@
   },
   "shown": 10
  },
+ "mobile-build-against-stand": {
+  "applied": 0,
+  "last_shown": "2026-12-03",
+  "projects": {
+   "babber-music": 0
+  },
+  "shown": 1
+ },
  "mock-two-states-fresh-and-demo": {
   "applied": 1,
   "last_applied": "2026-10-29",
@@ -1538,6 +1549,14 @@
    "planning": 0
   },
   "shown": 15
+ },
+ "music-icon-lookalike": {
+  "applied": 0,
+  "last_shown": "2026-12-03",
+  "projects": {
+   "babber-music": 0
+  },
+  "shown": 1
  },
  "mvp-discipline": {
   "applied": 3,
@@ -1722,14 +1741,15 @@
  "paid-api-file-integrity": {
   "applied": 1,
   "last_applied": "2026-10-05",
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
+   "Opus-version": 0,
    "planning": 0,
    "project1": 0,
    "src": 0,
    "video-blade-2": 1
   },
-  "shown": 12
+  "shown": 13
  },
  "paid-flow-generic-before-second-consumer": {
   "applied": 1,
@@ -1856,8 +1876,9 @@
  },
  "prod-data-ops": {
   "applied": 0,
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
+   "Opus-version": 0,
    "ai-business-advisor-websites": 0,
    "divani": 0,
    "gym-bro-3": 0,
@@ -1866,7 +1887,7 @@
    "scratchpad": 0,
    "video-blade-2": 0
   },
-  "shown": 30
+  "shown": 31
  },
  "prompt-field-reaches-model-test": {
   "applied": 2,
@@ -1936,6 +1957,14 @@
    "video-blade-2": 1
   },
   "shown": 5
+ },
+ "pulldown-over-scroll-touch": {
+  "applied": 0,
+  "last_shown": "2026-12-03",
+  "projects": {
+   "babber-music": 0
+  },
+  "shown": 1
  },
  "pydantic-patch-nested-exclude-unset": {
   "applied": 0,
@@ -2079,7 +2108,7 @@
    "planning": 1,
    "protoss-app": 0
   },
-  "shown": 9
+  "shown": 10
  },
  "replace-copies-before-adding-helper": {
   "applied": 0,
@@ -2218,7 +2247,7 @@
  "review-frames-both-viewports": {
   "applied": 7,
   "last_applied": "2026-12-02",
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
    "RobotsSimulator": 0,
    "akm-news": 1,
@@ -2231,7 +2260,7 @@
    "tech": 0,
    "video-blade-2": 3
   },
-  "shown": 30
+  "shown": 31
  },
  "review-loop-owner-decisions": {
   "applied": 10,
@@ -2361,15 +2390,16 @@
  },
  "run-once-objects-recreate-per-lifespan": {
   "applied": 0,
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
    "5-axis": 0,
+   "Opus-version": 0,
    "ai-business-advisor-websites": 0,
    "akm-news": 0,
    "gym-bro-3": 0,
    "planning": 0
   },
-  "shown": 20
+  "shown": 21
  },
  "sales-playbook": {
   "applied": 2,
@@ -2558,9 +2588,10 @@
  },
  "stale-poll-rollback": {
   "applied": 0,
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
    "5-axis": 0,
+   "Opus-version": 0,
    "ai-business-advisor-websites": 0,
    "akm-news": 0,
    "babber-music": 0,
@@ -2570,7 +2601,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 21
+  "shown": 22
  },
  "stale-server-process": {
   "applied": 6,
@@ -2610,7 +2641,7 @@
  },
  "stand-mirrors-prod-process-flags": {
   "applied": 0,
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
    "5-axis": 0,
    "akm-news": 0,
@@ -2619,7 +2650,7 @@
    "processor": 0,
    "tech": 0
   },
-  "shown": 15
+  "shown": 16
  },
  "stand-restart-rotates-keys": {
   "applied": 1,
@@ -2712,13 +2743,13 @@
  "subagent-returns-text-not-files": {
   "applied": 4,
   "last_applied": "2026-12-02",
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
    "babber-music": 2,
    "gym-bro-3": 0,
    "video-blade-2": 1
   },
-  "shown": 4
+  "shown": 5
  },
  "swiftpm-binary-artifact-hang": {
   "applied": 1,
@@ -2774,13 +2805,16 @@
  "testclient-other-address-patch": {
   "applied": 0,
   "last_shown": "2026-12-03",
-  "projects": {},
-  "shown": 1
+  "projects": {
+   "Opus-version": 0
+  },
+  "shown": 2
  },
  "testclient-sse-get-never-returns": {
   "applied": 0,
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
+   "Opus-version": 0,
    "RobotsSimulator": 0,
    "ai-business-advisor-websites": 0,
    "babber-music": 0,
@@ -2789,7 +2823,7 @@
    "planning": 0,
    "processor": 0
   },
-  "shown": 20
+  "shown": 21
  },
  "tests-observable-behavior": {
   "applied": 1,
@@ -2804,9 +2838,10 @@
  "tests-shared-db-own-data": {
   "applied": 2,
   "last_applied": "2026-12-02",
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
    "5-axis": 0,
+   "Opus-version": 0,
    "RobotsSimulator": 0,
    "ai-business-advisor-websites": 0,
    "akm-news": 0,
@@ -2814,7 +2849,7 @@
    "gym-bro-3": 0,
    "planning": 0
   },
-  "shown": 17
+  "shown": 18
  },
  "timer-state-from-wall-clock": {
   "applied": 1,
@@ -3096,12 +3131,12 @@
  "zsh-pipestatus-lowercase": {
   "applied": 1,
   "last_applied": "2026-12-02",
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-03",
   "projects": {
    "babber-music": 1,
    "gym-bro-3": 0
   },
-  "shown": 3
+  "shown": 4
  },
  "zsh-var-command-no-split": {
   "applied": 2,
