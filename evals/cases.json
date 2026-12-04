@@ -1874,5 +1874,29 @@
   {
     "unit": "testclient-other-address-patch",
     "prompt": "тест FastAPI: вход с другого IP, второй TestClient с client= падает attached to a different loop"
+  },
+  {
+    "unit": "fastapi-upload-body-before-auth",
+    "prompt": "FastAPI загрузка файла UploadFile = File() до 200 МБ, нужен вход — гость получает 401 только после приёма тела"
+  },
+  {
+    "unit": "jsonb-none-is-json-null",
+    "prompt": "SQLAlchemy JSONB колонка = None, а фильтр is_not(None) всё равно находит записи"
+  },
+  {
+    "unit": "css-shared-class-name-collision",
+    "prompt": "после правки статистики строка меню на телефоне стала красной — общий CSS класс"
+  },
+  {
+    "unit": "in-memory-switch-other-process",
+    "prompt": "фоновый worker включает хранилище через глобальную переменную, а сервер сайта не видит изменение"
+  },
+  {
+    "unit": "background-job-stalled-by-restart",
+    "prompt": "procrastinate задача прервалась при перезапуске worker, релиз завис в состоянии checking"
+  },
+  {
+    "unit": "worker-start-migration-deadlock",
+    "prompt": "после docker compose up worker упал deadlock detected во время alembic миграции"
   }
 ]

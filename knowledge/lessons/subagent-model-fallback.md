@@ -2,11 +2,11 @@
 name: subagent-model-fallback
 description: У длинного субагента есть запасная модель (параметр model в вызове) и запуск в фоне; 429 и ENOTFOUND — перезапуск после проверки curl, а не ожидание
 stack: [llm]
-status: candidate
+status: mature
 created: 2026-09-29
-seen_in: [video-blade-2]
+seen_in: [video-blade-2, babber-music]
 triggers:
-  keywords: [429, session limit, rate_limit, субагент упал, model override, ENOTFOUND, запасная модель]
+  keywords: [429, session limit, rate_limit, субагент упал, model override, ENOTFOUND, запасная модель, min_model, Нейронка, субагент остановился]
   commands: []
   errors: ['429', 'rate_limit', 'session limit', 'ENOTFOUND']
   paths: []
@@ -22,3 +22,7 @@ triggers:
 - Запуск — в фоне с ожиданием уведомления; повтор после ENOTFOUND — только после `curl` к API, что сеть вернулась,
   иначе сгорает ещё один круг.
 - Признак заранее: несколько субагентов подряд в одной сессии — лимит сессии близко, запасную модель держи наготове.
+- У проекта есть минимальная нейронка (строка в CLAUDE.md, `min_model`): роль с моделью ниже минимума в шапке
+  (исследователь на Sonnet) читает правило и останавливается, ничего не сделав. Такой задаче — `model: opus` в вызове
+  и строка в брифе «ты работаешь на <модели> — это минимум проекта»; роль без права записи файла — не для задач,
+  где нужен файл (babber-music, 03.12.2026).
