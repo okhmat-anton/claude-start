@@ -1933,5 +1933,35 @@
     "unit": "stale-cache-hides-http-errors",
     "prompt": "сделал память экрана stale-while-revalidate, теперь 404 не показывается — видны старые данные",
     "expect": "сбое сети|статус"
+  },
+  {
+    "unit": "sqlalchemy-rollback-expires-objects",
+    "prompt": "после session.rollback() в экшене падает MissingGreenlet при обращении к полю автора",
+    "expect": "savepoint|перечитай"
+  },
+  {
+    "unit": "audio-fingerprint-uninformative",
+    "prompt": "fpcalc отпечатки тестовых mp3 из синуса совпадают — chromaprint считает разные записи дублем",
+    "expect": "мелоди|неинформативн"
+  },
+  {
+    "unit": "monkeypatch-undo-reverts-fixtures",
+    "prompt": "после monkeypatch.undo() в тесте файлы пишутся в настоящую папку, а conftest подменял путь",
+    "expect": "setattr"
+  },
+  {
+    "unit": "pytest-one-run-per-test-db",
+    "prompt": "make test идёт в фоне, запустил pytest одновременно — посыпались случайные падения в тестовой базе",
+    "expect": "один прогон|своя база|свою базу"
+  },
+  {
+    "unit": "undo-row-stays-in-place",
+    "prompt": "в очереди после Approve строка уходит сразу с Undo внизу, кнопки соседней строки сдвинулись под курсор",
+    "expect": "на месте|итог"
+  },
+  {
+    "unit": "stand-seed-own-rate-limits",
+    "prompt": "скрипт засева стенда получает 429 Too many sign-in attempts и Too many reports",
+    "expect": "один раз|повторяем"
   }
 ]
