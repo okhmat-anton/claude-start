@@ -18,6 +18,9 @@
 //   {"press":"Enter" | "End" | "Meta+ArrowRight"}   {"select":"text=кусок текста"}   {"go":"/другая.html"}
 //   {"wait":"text=Готово" | "#id" | 1500,"timeout":5000}   {"scroll":600,"in":"#список"}
 //   {"file":"input[type=file]","path":"/абсолютный/путь/фото.png","nth":0} — выбрать файл в поле загрузки (CSS-селектор)
+//   {"swipe":"text=…" | "#id" | [x, y],"dx":-200,"dy":0,"fast":false,"mid":"имя"} — провести пальцем (касания, на
+//      «телефоне») от середины элемента или точки на dx/dy: медленно (палец замирает перед отпусканием) или взмахом
+//      (fast); mid — кадр посреди жеста, пока палец на экране
 // Итог — кадры PNG и report.txt в папке --out: шаги, что можно нажать на экране, ошибки страницы,
 // упавшие запросы, тексты диалогов. Шаг не удался — кадр «fail» и переход к следующему размеру экрана.
 const { spawn } = require("child_process");
@@ -483,6 +486,29 @@ async function main() {
           await sleep(150);
         }
         return { ok: false, info: [`не дождался за ${limit / 1000} с: ${s.wait}`] };
+      }
+      if (s.swipe !== undefined) {
+        let x0, y0;
+        if (Array.isArray(s.swipe)) [x0, y0] = s.swipe;
+        else {
+          const loc = await evalJs("locate", s.swipe);
+          if (!loc) return { ok: false, info: [`не нашёл на странице: ${s.swipe}`] };
+          [x0, y0] = [loc.x, loc.y];
+        }
+        const steps = s.fast ? 4 : 14;
+        const dx = +(s.dx || 0), dy = +(s.dy || 0);
+        const info = [`палец от (${Math.round(x0)}, ${Math.round(y0)}) на (${dx}, ${dy})${s.fast ? " взмахом" : ""}`];
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y: y0 }] });
+        for (let i = 1; i <= steps; i++) {
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x0 + (dx * i) / steps, y: y0 + (dy * i) / steps }] });
+          await sleep(16);
+          if (s.mid && i === Math.round(steps * 0.6)) info.push(...(await shoot(vpName, n, String(s.mid), 1)));
+        }
+        if (!s.fast) await sleep(150);
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await sleep(700);
+        await settle(4000);
+        return { ok: true, info };
       }
       if (s.scroll !== undefined) {
         const ok = await evalJs("scroll", { by: +s.scroll, in: s.in || "" });
