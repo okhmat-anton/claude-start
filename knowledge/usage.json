@@ -1,11 +1,11 @@
 {
  "action-result-toast-replaced-by-parent": {
   "applied": 0,
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-04",
   "projects": {
    "babber-music": 0
   },
-  "shown": 1
+  "shown": 2
  },
  "actions-sheet-not-popover-in-clipped-tile": {
   "applied": 1,
@@ -590,7 +590,7 @@
  },
  "details-element-flex-slot": {
   "applied": 0,
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-04",
   "projects": {
    "babber-music": 0,
    "planning": 0,
@@ -598,7 +598,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 6
+  "shown": 7
  },
  "dev-proxy-forwards-cookies": {
   "applied": 0,
@@ -1533,12 +1533,12 @@
  },
  "money-reserve-before-await": {
   "applied": 0,
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-04",
   "projects": {
    "babber-music": 0,
    "gym-bro-3": 0
   },
-  "shown": 2
+  "shown": 3
  },
  "mongo-ms-sort-tiebreak": {
   "applied": 1,
