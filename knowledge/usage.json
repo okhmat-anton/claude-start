@@ -344,11 +344,12 @@
  },
  "changed-vs-autosaved-copy": {
   "applied": 0,
-  "last_shown": "2026-12-03",
+  "last_shown": "2026-12-04",
   "projects": {
-   "Opus-version": 0
+   "Opus-version": 0,
+   "babber-music": 0
   },
-  "shown": 1
+  "shown": 2
  },
  "clean-context-run-fallback": {
   "applied": 3,
@@ -733,13 +734,13 @@
  "error-code-text-names-a-place": {
   "applied": 1,
   "last_applied": "2026-10-07",
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-04",
   "projects": {
    "babber-music": 0,
    "gym-bro-3": 0,
    "video-blade-2": 1
   },
-  "shown": 5
+  "shown": 6
  },
  "escape-default-stops-media": {
   "applied": 0,
