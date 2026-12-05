@@ -39,17 +39,18 @@
   "shown": 36
  },
  "agent-docs-route-guard": {
-  "applied": 1,
-  "last_applied": "2026-10-12",
-  "last_shown": "2026-11-21",
+  "applied": 2,
+  "last_applied": "2026-12-05",
+  "last_shown": "2026-12-05",
   "projects": {
    "aw-white": 0,
+   "babber-music": 1,
    "planning": 0,
    "scratchpad": 0,
    "video-blade-2": 1,
    "video-blade-test": 0
   },
-  "shown": 10
+  "shown": 11
  },
  "agent-instruction-code-must-run": {
   "applied": 0,
@@ -247,10 +248,11 @@
  "blind-judge-anchors": {
   "applied": 6,
   "last_applied": "2026-11-14",
-  "last_shown": "2026-12-03",
+  "last_shown": "2026-12-05",
   "projects": {
    "5-axis": 0,
    "Opus-version": 0,
+   "calibri": 0,
    "claude-start": 0,
    "gym-bro-3": 1,
    "planning": 3,
@@ -259,7 +261,7 @@
    "training-3": 0,
    "video-blade-2": 0
   },
-  "shown": 31
+  "shown": 32
  },
  "branching-form-progress-pessimistic": {
   "applied": 0,
@@ -290,7 +292,7 @@
  "browser-test-stand": {
   "applied": 5,
   "last_applied": "2026-12-02",
-  "last_shown": "2026-12-04",
+  "last_shown": "2026-12-05",
   "projects": {
    "babber-music": 1,
    "calibri": 0,
@@ -301,7 +303,7 @@
    "video-blade-2": 2,
    "video-blade-test": 0
   },
-  "shown": 25
+  "shown": 26
  },
  "browser-verification": {
   "applied": 13,
@@ -1116,12 +1118,13 @@
  "judge-score-near-bar-is-a-range": {
   "applied": 1,
   "last_applied": "2026-11-23",
-  "last_shown": "2026-12-03",
+  "last_shown": "2026-12-05",
   "projects": {
    "5-axis": 0,
+   "calibri": 0,
    "gym-bro-3": 0
   },
-  "shown": 13
+  "shown": 14
  },
  "kie-ai": {
   "applied": 3,
@@ -2999,14 +3002,14 @@
  "units-in-text-as-tokens": {
   "applied": 1,
   "last_applied": "2026-10-29",
-  "last_shown": "2026-12-02",
+  "last_shown": "2026-12-05",
   "projects": {
    "ai-business-advisor-websites": 0,
    "babber-music": 0,
    "calibri": 0,
    "gym-bro-3": 0
   },
-  "shown": 11
+  "shown": 12
  },
  "untracked-build-artifacts": {
   "applied": 0,
