@@ -379,3 +379,4 @@
 - [lessons/write-on-get-echo-loop.md] [candidate] — Запись на GET (просмотрено, посев, превью), которая публикует событие живого обновления, зацикливает вкладку: она перечитывает себя по кругу (fastapi, web-ui; from video-blade-2)
 - [lessons/zsh-pipestatus-lowercase.md] [candidate] — В zsh ${PIPESTATUS[0]} пусто: код возврата звена конвейера — $pipestatus[1]; надёжнее вывод в файл и echo exit=$? сразу после команды (any; from babber-music)
 - [lessons/zsh-var-command-no-split.md] — В zsh команда в переменной ($CMD run …) не разбивается на слова и молча падает «command not found» — пиши команду целиком или массивом (any; from video-blade-2, gym-bro-3)
+- [lessons/paid-generation-one-trial.md] [candidate] — Платная генерация — после согласования текстов и числа, новый приём — одна платная проба, потом партия; сумму называть заранее — from planning
