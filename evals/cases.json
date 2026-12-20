@@ -1963,5 +1963,30 @@
     "unit": "stand-seed-own-rate-limits",
     "prompt": "скрипт засева стенда получает 429 Too many sign-in attempts и Too many reports",
     "expect": "один раз|повторяем"
+  },
+  {
+    "unit": "silent-server-sigstop",
+    "prompt": "надо проверить режим без сети в симуляторе, но Wi-Fi на маке выключать нельзя — как сделать, чтобы сервер стенда просто не отвечал",
+    "expect": "STOP|SIGSTOP"
+  },
+  {
+    "unit": "abandoned-request-applied-late",
+    "prompt": "клиент бросил ждать отметку хода по таймауту, сервер принял её позже, и доигрывание после обрыва сократилось до пары секунд",
+    "expect": "итог|больш"
+  },
+  {
+    "unit": "offline-screen-needs-way-out",
+    "prompt": "экран застрял на No connection: один запрос без ответа, а нет сети так и не включилось; при запуске без сети свой плейлист тоже пишет No connection",
+    "expect": "повтор|сам"
+  },
+  {
+    "unit": "sim-webview-inspector-bridge",
+    "prompt": "как выполнить JS в WebView приложения Capacitor в симуляторе iPhone и достать стор Pinia без Safari Web Inspector",
+    "expect": "webinspectord|сокет"
+  },
+  {
+    "unit": "global-timer-breaks-fake-timers",
+    "prompt": "после нового модуля с пробой сети чужие тесты vitest падают: Aborting after running 10000 timers на runAllTimers",
+    "expect": "сброс|advanceTimersByTime"
   }
 ]

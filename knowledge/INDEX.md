@@ -46,6 +46,7 @@
 
 ## Уроки
 
+- [lessons/abandoned-request-applied-late.md] [candidate] — Запрос, брошенный клиентом по таймауту, сервер может применить позже: последний отчёт несёт итог, а не добавку; сервер берёт большее и закрывает запись (any; from babber-music)
 - [lessons/action-result-toast-replaced-by-parent.md] [candidate] — Итог действия ушёл всплывающей строкой, а её тут же сменила строка родителя по тому же событию: итог большого действия — в том же окне до закрытия человеком (web-ui, vue; from gym-bro-3)
 - [lessons/actions-sheet-not-popover-in-clipped-tile.md] — Действия карточки в контейнере с overflow: hidden — окном-списком на dialog, не выпадающим меню внутри карточки: обрежется (web-ui; from video-blade-2, gym-bro-3)
 - [lessons/ad-creative-batch-size.md] [candidate] — Партия рекламных креативов — сначала тексты и их число на согласование; число = дневной бюджет × 7 ÷ цена тысячи показов; генерация после ответа (any; from planning)
@@ -133,6 +134,7 @@
 - [lessons/first-commit-sweeps-key-files.md] [candidate] — git add -A на первом коммите нового проекта забирает файлы с ключами рядом с кодом: сначала git status глазами и .gitignore, потом коммит (any; from gym-bro-3)
 - [lessons/from-price-charged-variants.md] [candidate] — «Цена от» — самый дешёвый вариант, который сервис реально списывает: без платы за вход и тарифов для входов, которых заказ не подаёт (kie-ai; from video-blade-2)
 - [lessons/fstring-html-fragments.md] [candidate] — Генерация HTML f-строками: условные фрагменты — в переменные; \" внутри {…} вложенной f-строки ломает синтаксис (python; from video-blade-2)
+- [lessons/global-timer-breaks-fake-timers.md] [candidate] — Модуль с вечным таймером ломает runAllTimers в чужих тестах (10000 timers): сброс модуля и подменяемая зависимость в общем setup (vue; from babber-music)
 - [lessons/gray-hint-numbers-look-entered.md] [candidate] — Числовое поле — настоящее значение или пустое, без серой подсказки-числа; ввод с каждой цифрой (vue, web; from gym-bro-3)
 - [lessons/grid-child-min-width-mobile.md] [candidate] — Ребёнок CSS-сетки или flex с прокручиваемой строкой (вкладки, таблица) распирает страницу на телефоне: min-width 0 детям, таблицы — в обёртку с прокруткой вбок (web-ui; from planning)
 - [lessons/guard-hook-command-parsing.md] — Защитный хук разбирает команду программой с границами слов, блокирует изменение защищённого пути, а не упоминание, и объясняет, что делать вместо (any; from planning, ai-business-advisor, 3d-printer)
@@ -210,6 +212,7 @@
 - [lessons/no-build-in-live-dev-dir.md] — Пока по стенду идёт ревью — стенд не пересобирать и не перезапускать, правки ждут конца круга; сборка в папке живого dev-сервера даёт 500 на всё (any; from akm-news, gym-bro-3)
 - [lessons/no-plan-states-at-every-money-entry.md] [candidate] — Закрыл возможность условием (тариф, роль, лимит) — пройди все входы, которые её обещают, и поставь одно действие-выход; «есть ли право» — одно поле контекста (any; from video-blade-2)
 - [lessons/number-unit-two-lines-narrow-column.md] [candidate] — Подпись числа выросла до слов («41 тренировка подряд»): в узкой колонке число крупно, слова мелко под ним; кадр телефона до коммита (web-ui; from gym-bro-3)
+- [lessons/offline-screen-needs-way-out.md] [candidate] — Экран «нет связи» не застревает: единичный отказ ниже порога — повтор сам; подмена из локального ждёт признак «локальное готово» и повторяется (web-ui; from babber-music)
 - [lessons/one-field-two-roles-state.md] [candidate] — Поле «последнее действие» было и историей, и состоянием правила — новый источник записи сломал расчёт; состояние правила храни своей записью (any, python; from gym-bro-3)
 - [lessons/one-name-two-limits.md] [candidate] — Одно имя переменной на два предела в длинной функции затирает первый; тест правила о числах проверяет число, которое видит человек, а не промежуточные (python, any; from gym-bro-3)
 - [lessons/optimization-vs-manufacturability.md] [candidate] — Оптимизатор с одним критерием лепит неизготовимую геометрию — вторая технологическая мера, доводка при допуске, гладкость как отличие от себя заглаженной (python, any; from 3d-printer)
@@ -223,6 +226,7 @@
 - [lessons/page-copy-within-order-limits.md] [candidate] — Тексты продуктовых страниц обещают только то, что делает заказ: авторам — лист ограничений заказа, фразы и пропорции — проверка скриптом (llm; from video-blade-2)
 - [lessons/paid-api-file-integrity.md] — Файлы от платного API — ретрай на передаче в обе стороны, читаемость probe-ом, а не размером, try/except в теле потока, верификатор комплектности до сборки (kie-ai, python, any; from work-video-production, kitchens)
 - [lessons/paid-flow-generic-before-second-consumer.md] [candidate] — Перед вторым потребителем платного потока (удержание → задача → опрос → хранилище → списание) вынеси поток в общий модуль с целями (fastapi; from video-blade-2)
+- [lessons/paid-generation-one-trial.md] [candidate] — Платная генерация — после согласования текстов и числа; новый приём — одна проба на образце, выбор кнопкой, потом партия (kie-ai, any; from planning)
 - [lessons/parallel-client-by-contract.md] [candidate] — Сервер и клиент параллельно: договор API файлом до старта, второй агент пишет клиент по нему, стенд читает сборку на каждый запрос (fastapi, vue; from babber-music)
 - [lessons/parallel-subagents.md] — Волна субагентов-исполнителей — не больше 4 сразу и без своих помощников; поиск в сети — один лимит на сессию; прерванного продолжать, не перезапускать (any; from planning, game-3)
 - [lessons/parallel-writers-fact-packets.md] [candidate] — Десятки однотипных текстов — 4 автора-субагента по пакетам фактов и общему брифу, ответ JSON текстом, проверка скриптом, слияние — без перепечатки (llm; from video-blade-2)
@@ -295,6 +299,8 @@
 - [lessons/shell-form-reset-clears-vmodel.md] [candidate] — Оболочка сбрасывает форму после ответа — при повторном открытии окна с отказом верни значение в поле руками, v-model сам не восстановит (web-ui; from video-blade-2)
 - [lessons/shell-submit-skips-prevented.md] [candidate] — Перехватчик submit оболочки SPA пропускает формы с e.defaultPrevented — иначе форма с @submit.prevent всё равно уходит POST-ом на адрес страницы (vue, web-ui; from video-blade-2)
 - [lessons/show-new-rules-on-new-work.md] [candidate] — Новые правила качества показывают на новых работах проверочного цикла (те же заказы по старым и новым правилам), а не переделкой готового (llm; from planning)
+- [lessons/silent-server-sigstop.md] [candidate] — Молчащий сервер на стенде — kill -STOP процесса на порту: соединения висят до таймаута клиента, база цела; -CONT — ответы и опоздавшие запросы (any; from babber-music)
+- [lessons/sim-webview-inspector-bridge.md] [candidate] — JS в WebView приложения в симуляторе iPhone — через сокет webinspectord_sim: сторы, роутер, нажатия скриптом без Safari и ручных касаний (any; from babber-music)
 - [lessons/simplifier-parallel-with-visual-review.md] [candidate] — Ревью кода на упрощение — параллельно с последним кругом ревью глазами: читатель кода ловит баги, которых нет на кадрах, а ждать вдвое меньше (any; from gym-bro-3)
 - [lessons/simulation-plausibility.md] — «Не взорвалось» ≠ «даёт задуманный результат» — порог теста от требуемого результата, а не от первого замера; картинку сверять с референсом на ранней итерации (python, pymunk, any; from 3d-printer, 3d-printer-one)
 - [lessons/single-clock-read.md] [candidate] — Проверка «уже можно?» читает часы один раз: функция берёт now от вызывающего — иначе второе чтение делает «ещё рано» вечным (python; from akm-news)
@@ -379,4 +385,3 @@
 - [lessons/write-on-get-echo-loop.md] [candidate] — Запись на GET (просмотрено, посев, превью), которая публикует событие живого обновления, зацикливает вкладку: она перечитывает себя по кругу (fastapi, web-ui; from video-blade-2)
 - [lessons/zsh-pipestatus-lowercase.md] [candidate] — В zsh ${PIPESTATUS[0]} пусто: код возврата звена конвейера — $pipestatus[1]; надёжнее вывод в файл и echo exit=$? сразу после команды (any; from babber-music)
 - [lessons/zsh-var-command-no-split.md] — В zsh команда в переменной ($CMD run …) не разбивается на слова и молча падает «command not found» — пиши команду целиком или массивом (any; from video-blade-2, gym-bro-3)
-- [lessons/paid-generation-one-trial.md] [candidate] — Платная генерация — после согласования текстов и числа, новый приём — одна платная проба, потом партия; сумму называть заранее — from planning
