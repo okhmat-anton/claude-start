@@ -315,6 +315,7 @@
 - [lessons/song-lyrics-content-check.md] [candidate] — Отказ content/sensitive на кавер — текст опубликованной песни: новые слова в размере оригинала, без его строк, лозунгов и имён; сверка скриптом (kie-ai; from video-blade-2)
 - [lessons/source-assert-tests-batch-update.md] [candidate] — Перекладка разметки ломает тесты по исходнику пачкой: все падения из журнала — одним скриптом; в новых тестах сверять поведение, не разметку (any; from gym-bro-3)
 - [lessons/spa-keyed-page-loses-input.md] [candidate] — Компонент с ключом по пути: действие с экрана «список + первый по умолчанию» ведёт на другой путь и стирает ввод — формы шлют back (web-ui; from video-blade-2)
+- [lessons/spec-evidence-phrase-by-phrase.md] [candidate] — Сверка с ТЗ: пункт дели на фразы, у каждой своё доказательство; «человек видит» доказывает экран, а не поле в ответе сервера (any; from babber-music)
 - [lessons/sqlalchemy-21-async-traps.md] [candidate] — SQLAlchemy 2.1 async: greenlet ставить явно, select(Model) — Select[Model], contains — у postgresql.ARRAY; session.begin() после зависимости входа падает (python, fastapi; from babber-music)
 - [lessons/sqlalchemy-expression-in-python-if.md] [candidate] — Выражение SQLAlchemy (func.lower(User.email) == q) в питоновском if или списке не сравнивает значения и даёт ложь: в Python — поля объекта (python; from gym-bro-3)
 - [lessons/sqlalchemy-rollback-expires-objects.md] [candidate] — Async SQLAlchemy: rollback посреди экшена устаревает загруженные объекты — следующее обращение к полю падает MissingGreenlet (python; from babber-music)
