@@ -2028,5 +2028,9 @@
   {
     "unit": "spec-evidence-phrase-by-phrase",
     "prompt": "проведи сверку с тз: пройди пункты тз и дай доказательство пункта, что всё сделано"
+  },
+  {
+    "unit": "message-by-reason-not-by-negation",
+    "prompt": "на экране подписки плашка состояния: купить нельзя — показываем coming soon"
   }
 ]

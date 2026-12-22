@@ -194,6 +194,7 @@
 - [lessons/measure-dependency-cost-before-arguing.md] [candidate] — Спор «SDK или своё» решается измерением за 15 минут: отдельное окружение с пинами проекта, прогон тестов и эталон — не оценкой зависимостей на глаз (any; from video-blade-2)
 - [lessons/measure-only-when-visible.md] [candidate] — Размер элемента (авторост поля) мерить только видимым (offsetParent) и заново при показе вкладки после nextTick — скрытое поле даёт scrollHeight 0 (web-ui; from video-blade-2)
 - [lessons/menu-link-tab-anchor.md] [candidate] — Страница помнит последнюю вкладку — ссылка меню на конкретную вкладку несёт её якорь, иначе пункт «Объекты» открывает запомненные «Гранты» (web-ui; from planning)
+- [lessons/message-by-reason-not-by-negation.md] [candidate] — Текст состояния выбирай по причине, а не по «купить нельзя»: у общего отрицания несколько причин, и человек со сбоем карты читает «скоро» (web-ui; from babber-music)
 - [lessons/migration-count-before-asking.md] [candidate] — Вопрос владельцу о переносе данных — сначала запрос к выгрузке: у какого проекта и в каком разделе лежат данные; в вопрос только проверенные числа (any; from video-blade-2)
 - [lessons/migration-verify-in-memory.md] [candidate] — Импорт с перекрёстными ссылками — на настоящей выгрузке в базе в памяти дважды: числа не растут, ссылки разрешены, сводка сходится (any; from video-blade-2)
 - [lessons/missing-event-count-first.md] [candidate] — «Нет события» в рекламном кабинете — сначала где смотрят и сколько раз действие было (журнал сервера), потом причины (any; from planning)
