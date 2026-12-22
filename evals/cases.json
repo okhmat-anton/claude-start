@@ -1988,5 +1988,41 @@
     "unit": "global-timer-breaks-fake-timers",
     "prompt": "после нового модуля с пробой сети чужие тесты vitest падают: Aborting after running 10000 timers на runAllTimers",
     "expect": "сброс|advanceTimersByTime"
+  },
+  {
+    "unit": "commit-only-behind-green-gate",
+    "prompt": "прогони проверки, сделай коммит и git push одной командой"
+  },
+  {
+    "unit": "native-plugin-hidden-dependencies",
+    "prompt": "поставь плагин capacitor для рекламы admob, npm install"
+  },
+  {
+    "unit": "mixed-items-string-prototype-props",
+    "prompt": "в тексте у всех абзацев появилась пустая ссылка undefined, v-if у всех абзацев сработал"
+  },
+  {
+    "unit": "ad-break-in-music-player",
+    "prompt": "добавь ролик между песнями, interstitial admob в плеере"
+  },
+  {
+    "unit": "adsense-block-in-spa",
+    "prompt": "поставь баннер на сайте adsense на vue, adsbygoogle"
+  },
+  {
+    "unit": "storekit-test-session-without-connect",
+    "prompt": "проверить подписку storekit, товаров в app store connect ещё нет"
+  },
+  {
+    "unit": "webview-localstorage-lost-on-kill",
+    "prompt": "эмулятор android: после force-stop localStorage пустой, состояние не сохранилось"
+  },
+  {
+    "unit": "fake-service-button-must-bite",
+    "prompt": "на стенде кнопка payment fails в пробном сервисе ничего не меняет, заглушка"
+  },
+  {
+    "unit": "deferred-action-after-sign-in",
+    "prompt": "кнопка «купить» у гостя: сначала вход, потом продолжить после входа оплату — отложенное действие"
   }
 ]
