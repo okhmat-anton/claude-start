@@ -137,6 +137,7 @@
 - [lessons/field-second-write-path.md] [candidate] — Поле с собственной ручкой автосохранения оставлено в общей форме — её Save пишет null: одна дорога записи, grep поля по формам, тест «общий Save не трогает» (fastapi; from video-blade-2)
 - [lessons/figure-default-margin-in-tiles.md] [candidate] — Крошечные миниатюры в сетке: браузерный отступ figure (1em 40px) — margin:0 на сам класс тайла, не на контейнер (web-ui; from video-blade-2)
 - [lessons/first-commit-sweeps-key-files.md] [candidate] — git add -A на первом коммите нового проекта забирает файлы с ключами рядом с кодом: сначала git status глазами и .gitignore, потом коммит (any; from gym-bro-3)
+- [lessons/flaky-device-check-event-timeline.md] [candidate] — Проверка на эмуляторе то падает, то нет: «повтор прошёл» — не объяснение; лента событий из logcat назовёт причину каждого провала (android; from babber-music)
 - [lessons/from-price-charged-variants.md] [candidate] — «Цена от» — самый дешёвый вариант, который сервис реально списывает: без платы за вход и тарифов для входов, которых заказ не подаёт (kie-ai; from video-blade-2)
 - [lessons/fstring-html-fragments.md] [candidate] — Генерация HTML f-строками: условные фрагменты — в переменные; \" внутри {…} вложенной f-строки ломает синтаксис (python; from video-blade-2)
 - [lessons/global-timer-breaks-fake-timers.md] [candidate] — Модуль с вечным таймером ломает runAllTimers в чужих тестах (10000 timers): сброс модуля и подменяемая зависимость в общем setup (vue; from babber-music)

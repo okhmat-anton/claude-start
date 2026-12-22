@@ -2032,5 +2032,9 @@
   {
     "unit": "message-by-reason-not-by-negation",
     "prompt": "на экране подписки плашка состояния: купить нельзя — показываем coming soon"
+  },
+  {
+    "unit": "flaky-device-check-event-timeline",
+    "prompt": "проверка на эмуляторе то проходит, то нет, повтор прошёл — в чём дело? смотрю logcat"
   }
 ]
