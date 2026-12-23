@@ -521,7 +521,8 @@ def decode(name: str):
 
 def discover(here: str = ""):
     """Все проекты компьютера и вторые копии базы: ([{dir, repo, sub, name, inner, memory}], [папка]). От папок, где работал
-    Claude Code (here — где он сейчас), и git-папок рядом с ними: проект с одними правилами следа в ~/.claude/projects не оставляет."""
+    Claude Code (here — где он сейчас), и их соседей с git или правилами: проект с одними правилами следа в ~/.claude/projects
+    не оставляет."""
     found, clones, memories = {}, set(), []
 
     def add(path: str):
@@ -549,7 +550,7 @@ def discover(here: str = ""):
             memories.append((p, memory, "" if os.path.realpath(path) == p["dir"] else os.path.basename(path) + "/"))
     for folder in {os.path.dirname(top_of(d) or d) for d in found}:
         for e in os.scandir(folder) if os.path.isdir(folder) else []:
-            if e.is_dir(follow_symlinks=False) and os.path.isdir(os.path.join(e.path, ".git")):
+            if e.is_dir(follow_symlinks=False) and any(os.path.exists(os.path.join(e.path, n)) for n in (".git", ".claude", *OWN)):
                 add(e.path)
     for top in {top_of(d) for d, p in list(found.items()) if not p.get("bare")} - {""}:
         names = nested(top)
@@ -638,8 +639,8 @@ def tree(root: str) -> dict:
 class Exchange:
     """Один обмен. Зовётся под замком."""
 
-    def __init__(self, net: Net, session: str = "", cwd: str = "", begin: bool = False, first: bool = False, say=lambda _: None):
-        self.net, self.session, self.cwd, self.begin, self.say = net, session, os.path.realpath(cwd) if cwd else "", begin, say
+    def __init__(self, net: Net, session: str = "", cwd: str = "", begin: bool = False, first: bool = False):
+        self.net, self.session, self.cwd, self.begin = net, session, os.path.realpath(cwd) if cwd else "", begin
         self.first = first                     # подключение: своё уходит сразу, ждать нечего
         self.st = load("state.json")
         for k in ("at", "gone", "refused", "clash", "why", "offers", "ahead", "tasks", "projects", "local"):
@@ -1655,7 +1656,8 @@ def cmd_connect(args: list) -> int:
         if gave:
             print(f"Своё с этого компьютера отдано: {', '.join(gave)}.")
         live = [p for p in ex.st["projects"].values() if p.get("pid")]
-        print(f"Знания проектов: {many(len(live), 'проект', 'проекта', 'проектов')}, {many(sum(len(p['files']) for p in live), 'файл', 'файла', 'файлов')}.", flush=True)
+        if live:
+            print(f"Знания проектов: {many(len(live), 'проект', 'проекта', 'проектов')}, {many(sum(len(p['files']) for p in live), 'файл', 'файла', 'файлов')}.", flush=True)
         for path in ex.clones:
             if not os.path.islink(path) and os.path.realpath(path) != KB:
                 print(second_copy(ex, path), flush=True)
