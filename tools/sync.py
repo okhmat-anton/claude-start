@@ -519,9 +519,9 @@ def decode(name: str):
     return (got, True) if got else (os.path.join(best[1], best[0]), False)
 
 
-def discover():
+def discover(here: str = ""):
     """Все проекты компьютера и вторые копии базы: ([{dir, repo, sub, name, inner, memory}], [папка]). От папок, где работал
-    Claude Code, и git-папок рядом с ними: проект с одними правилами следа в ~/.claude/projects не оставляет."""
+    Claude Code (here — где он сейчас), и git-папок рядом с ними: проект с одними правилами следа в ~/.claude/projects не оставляет."""
     found, clones, memories = {}, set(), []
 
     def add(path: str):
@@ -533,6 +533,8 @@ def discover():
             p["bare"] = True                   # из второй копии базы берём только память
         return found.setdefault(p["dir"], p)
 
+    if here:
+        add(here)
     for name in sorted(os.listdir(PROJECTS)) if os.path.isdir(PROJECTS) else []:
         path, real = decode(name)
         memory = os.path.join(PROJECTS, name, "memory")
@@ -1100,7 +1102,7 @@ class Exchange:
     def send_projects(self, want: list) -> None:
         known, now = self.st["projects"], time.time()
         if self.first or now - self.st.get("scanned", 0) > DAY:
-            found, self.clones = discover()
+            found, self.clones = discover(self.cwd)
             for p in found:
                 known[p["dir"]] = {**known.get(p["dir"], {"files": {}}), **p}
             common = os.path.join(HOME, ".claude")
@@ -1109,7 +1111,7 @@ class Exchange:
         elif self.cwd:                         # новый проект приезжает с первой сессией в нём
             p = project_at(self.cwd)
             if p and p["dir"] not in known and not is_base(p["dir"]):
-                found, _ = discover()
+                found, _ = discover(self.cwd)
                 known.update({x["dir"]: {**x, "files": {}} for x in found if x["dir"] not in known})
         for p in list(known.values()):
             self.send_project(p, p.get("pid") in want)
