@@ -432,6 +432,7 @@ def as_counts(data) -> dict:
 # --------------------------------------------------------------------------- знания проектов
 
 OWN = ("CLAUDE.md", "LESSONS.md", "DECISIONS.md", "ACCEPTANCE.md")
+ASIDE = "-до-переезда"                          # так зовётся вторая копия базы, когда на её месте уже ссылка
 JOURNALS = ("LESSONS.md", "DECISIONS.md")      # вложенная папка со своими уроками или решениями — отдельный проект
 PROJECTS = os.path.join(HOME, ".claude", "projects")
 NOT_HERE = ("/tmp", "/private/tmp", "/var/folders", "/private/var/folders", *(os.path.join(HOME, d) for d in (".claude", "Downloads", "Library", ".Trash")))
@@ -530,8 +531,9 @@ def discover(here: str = ""):
         if not p:
             return None
         if is_base(p["dir"]):
-            clones.add(p["dir"])
             p["bare"] = True                   # из второй копии базы берём только память
+            if not re.search(rf"{ASIDE}(-\d+)?$", p["dir"]):
+                clones.add(p["dir"])
         return found.setdefault(p["dir"], p)
 
     if here:
@@ -980,15 +982,17 @@ class Exchange:
         return None
 
     def no(self, rel: str, data, r: dict, why: str, session: str) -> None:
-        h = sha(data) if data is not None else ""
-        known = self.st["refused"].get(rel)
-        self.st["refused"][rel] = {"h": h, "code": r.get("code", ""), "error": r.get("error", ""), "why": why, "t": time.time()}
         self.st["why"].pop(rel, None)
         self.answered[rel] = r
-        if data is None:                       # убрать не дали — файл возвращается
+        if data is None:                       # убрать не дали — файл возвращается; сотрут снова — спросим снова
+            self.st["refused"].pop(rel, None)
             self.lay(rel, self.mirror.get(rel), None)
+            self.denied.setdefault(session, []).append(f"- {rel}: {r.get('error')}. Файл вернулся на место.")
+            return
+        h, known = sha(data), self.st["refused"].get(rel)
+        self.st["refused"][rel] = {"h": h, "code": r.get("code", ""), "error": r.get("error", ""), "why": why, "t": time.time()}
         if not known or known["h"] != h:
-            self.denied.setdefault(session, []).append(f"- {rel}: {r.get('error')}." + (" Файл вернулся на место." if data is None else ""))
+            self.denied.setdefault(session, []).append(f"- {rel}: {r.get('error')}.")
 
     def clash(self, rel: str, data: bytes, r: dict, session: str) -> None:
         n, rows = self.number(kind="clash", id=f"c/{rel}"), []
@@ -1611,9 +1615,9 @@ def second_copy(ex: Exchange, path: str) -> str:
         ans = ex.net.ask("push", {"files": part, "why": f"Было во второй копии базы ({os.path.basename(path)}) и никуда не ушло"})
         bad += [f"{r['path']} — {r['error']}" for r in ans["results"] if not r.get("ok")]
     programs = [rel for rel in own if rel not in texts]
-    side, n = f"{path}-до-переезда", 2
+    side, n = path + ASIDE, 2
     while os.path.lexists(side):
-        side, n = f"{path}-до-переезда-{n}", n + 1
+        side, n = f"{path}{ASIDE}-{n}", n + 1
     os.rename(path, side)
     try:
         os.symlink(KB, path)
