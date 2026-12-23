@@ -48,11 +48,20 @@ USAGE, INDEX = "knowledge/usage.json", "knowledge/INDEX.md"
 SERVICE = (USAGE, INDEX)       # счётчики складываются числами, оглавление собирается на месте: правками не считаются
 NEEDED = ("tools/hook.py", "tools/knowledge.py", "tools/sync.py", "tools/install.sh")     # пропадёт хоть один — встанут все сессии
 JUNK = re.compile(r"^\.DS_Store$|\.pyc$|\.tmp$|\.tmp\.|\.sw[a-p]$|~$|^\.#|\.sync-\d+$")
+SKIP = (".git", "__pycache__", "node_modules")
 UNREAD = object()              # файл есть, а прочитать не вышло: не трогаем и стёртым не считаем
 
 
 class Trouble(Exception):
     """Обмен не вышел; причина — словами для человека."""
+
+
+class Unsure(Trouble):
+    """Проба не успела или не запустилась: судить по ней о программе нельзя."""
+
+    def __init__(self, rel: str):
+        super().__init__(f"проба не закончилась на {rel} — компьютер занят, повтори через минуту")
+        self.rel = rel
 
 
 # --------------------------------------------------------------------------- мелочи
@@ -151,25 +160,64 @@ def log(line: str) -> None:
         pass
 
 
-def scan(root: str) -> dict:
-    """{путь: байты} всей папки, без мусора и .git; не прочитали — UNREAD. Имена — в той же записи, что на сервере (NFC)."""
+def scan(root: str, known=()) -> dict:
+    """{путь: байты} всей папки, без мусора и .git. Не прочитали или на пути символьная ссылка — UNREAD, и у known за нею тоже:
+    иначе это сошло бы за удаление. Имена — в той же записи, что на сервере (NFC)."""
     import unicodedata
-    out = {}
+    out, links = {}, []
     for at, dirs, names in os.walk(root):
-        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__", "node_modules") and not os.path.islink(os.path.join(at, d))]
-        for name in names:
+        dirs[:] = [d for d in dirs if d not in SKIP]
+        for name in [*names, *(d for d in dirs if os.path.islink(os.path.join(at, d)))]:
             path = os.path.join(at, name)
-            if JUNK.search(name) or os.path.islink(path):
+            if JUNK.search(name):
                 if re.search(r"\.sync-\d+$", name) and time.time() - os.lstat(path).st_mtime > 60:
                     os.remove(path)            # обмен оборвался посреди записи — это её обрывок
                 continue
-            try:
-                data = slurp(path)
-            except OSError:
+            rel = unicodedata.normalize("NFC", os.path.relpath(path, root))
+            if os.path.islink(path):
+                links.append(rel)
                 data = UNREAD
+            else:
+                try:
+                    data = slurp(path)
+                except OSError:
+                    data = UNREAD
             if data is not None:
-                out[unicodedata.normalize("NFC", os.path.relpath(path, root))] = data
+                out[rel] = data
+    out.update({rel: UNREAD for rel in known for link in links if rel.startswith(link + "/")})
     return out
+
+
+def fold(rel: str) -> str:
+    """Имя, каким его видит Mac: большие буквы и малые — одно и то же. Так же сравнивает сервер."""
+    import unicodedata
+    return unicodedata.normalize("NFKD", rel).upper().lower()
+
+
+def same_names(root: str, have: dict, known) -> list:
+    """Сменили только регистр букв — для Mac имя то же, и второго такого база не возьмёт: возвращаем прежнее, на диске и в have,
+    иначе это ушло бы удалением. → прежние имена."""
+    gone, back = {fold(rel): rel for rel in known if rel not in have}, []
+    for new in [rel for rel in have if rel not in known and have[rel] is not UNREAD and fold(rel) in gone]:
+        old = gone[fold(new)]
+        want, now = old.split("/"), new.split("/")
+        try:
+            for i, name in enumerate(want):
+                at = os.path.join(root, *want[:i], now[i])
+                if now[i] != name and os.path.lexists(at):      # папку мог вернуть предыдущий файл
+                    os.rename(at, os.path.join(root, *want[:i], name))
+        except OSError as err:
+            log(f"имя {new} не вернулось к {old}: {err}")
+            continue
+        have[old] = have.pop(new)
+        back.append(old)
+    return back
+
+
+def linked(root: str, rel: str) -> bool:
+    """На пути к файлу — символьная ссылка: запись по ней ушла бы из папки."""
+    parts = rel.split("/")
+    return any(os.path.islink(os.path.join(root, *parts[:i + 1])) for i in range(len(parts)))
 
 
 def inside(path: str, folder: str) -> bool:
@@ -196,27 +244,29 @@ def git(root: str, *args: str, timeout: int = 30) -> bytes:
 
 
 class lock:
-    """Папку базы делят все сессии компьютера: обмен — один за раз. Не дождались — TimeoutError."""
+    """Папку базы делят все сессии компьютера: обмен — один за раз. folder — замок на ней самой: под таким knowledge.py пишет
+    счётчики. Не дождались — TimeoutError."""
 
-    def __init__(self, wait: float):
-        self.wait = wait
+    def __init__(self, wait: float, folder: str = ""):
+        self.wait, self.folder = wait, folder
 
     def __enter__(self):
         import fcntl
         os.makedirs(EX, mode=0o700, exist_ok=True)
-        self.fh, end = open(os.path.join(EX, "lock"), "a"), time.time() + self.wait
+        self.fd = os.open(self.folder or os.path.join(EX, "lock"), os.O_RDONLY if self.folder else os.O_RDWR | os.O_CREAT, 0o600)
+        end = time.time() + self.wait
         while True:
             try:
-                fcntl.flock(self.fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 return self
             except OSError:
                 if time.time() >= end:
-                    self.fh.close()
+                    os.close(self.fd)
                     raise TimeoutError from None
-                time.sleep(0.1)
+                time.sleep(0.05)
 
     def __exit__(self, *_):
-        self.fh.close()
+        os.close(self.fd)
 
 
 # --------------------------------------------------------------------------- сеть
@@ -338,6 +388,8 @@ def check(files: dict, changed) -> dict:
             if tool and shutil.which(tool[0]):
                 put(path, data)
                 code, _, err = run([*tool, path], env=env)
+                if code < 0:
+                    raise Unsure(rel)
                 if code:
                     bad[rel] = f"не разбирается: {last(err)}"
         if bad or not any(re.match(r"tools/.*\.py$", rel) for rel in changed) or "tools/hook.py" not in files:
@@ -353,10 +405,14 @@ def check(files: dict, changed) -> dict:
         ask = {**inp, "tool_name": "AskUserQuestion", "tool_input": {"questions": [{"question": "Какой сложности задача?", "header": "Сложность"}]}, "tool_response": {"answers": {"Какой сложности задача?": "Простая"}}}
         for event in ("session-start", "prompt", "tool", "command", "ask", "stop"):
             code, _, err = run([sys.executable, os.path.join(kb, "tools", "hook.py"), event], 15, cwd=work, env=env, input=json.dumps(ask if event == "ask" else inp).encode())
+            if code < 0:
+                raise Unsure("tools/hook.py")
             if code or "failed" in err or "Traceback" in err:
                 return {"tools/hook.py": f"не отвечает на событие {event}: {last(err)}"}
         if "tools/sync.py" in files:
             code, _, err = run([sys.executable, os.path.join(kb, "tools", "sync.py"), "status"], 15, cwd=work, env=env)
+            if code < 0:
+                raise Unsure("tools/sync.py")
             if code:
                 return {"tools/sync.py": f"не запускается: {last(err)}"}
         return bad
@@ -368,16 +424,19 @@ def draft(name: str, accepted: dict):
     """Черновик базы для проекта: копия принятого, сделанное в нём раньше — цело. → (папка, {путь: версия, от которой правят})."""
     root = os.path.join(DRAFTS, name)
     at, memo = os.path.join(root, "claude-start"), os.path.join(root, "from.json")
-    have = scan(at)
+    have = scan(at, accepted)
     try:
         was = json.loads(slurp(memo) or b"{}") if MAIN in have else {}
     except ValueError:
         was = {}
+    same_names(at, have, {**was, **accepted})
     base = {}
     for rel, data in accepted.items():
         if not isinstance(data, bytes):
             continue
         mine = have.get(rel)
+        if mine is UNREAD or linked(at, rel):
+            continue
         if rel in was and mine != data and (mine is None or sha(mine) != was[rel]):
             base[rel] = was[rel]               # здесь правили или отсюда убрали
             continue
@@ -386,7 +445,7 @@ def draft(name: str, accepted: dict):
         if rel not in SERVICE:
             base[rel] = sha(data)
     for rel, mine in have.items():
-        if rel not in accepted and rel in was and sha(mine) == was[rel]:
+        if rel not in accepted and rel in was and mine is not UNREAD and sha(mine) == was[rel]:
             os.remove(os.path.join(at, rel))   # в базе этого больше нет, и здесь не правили
     put(memo, json.dumps(base).encode())
     return at, base
@@ -394,6 +453,10 @@ def draft(name: str, accepted: dict):
 
 def lay(path: str, data: bytes) -> None:
     put(path, data, 0o755 if data.startswith(b"#!") else 0o644)
+
+
+def unread(rel: str) -> str:
+    return "на его пути символьная ссылка" if linked(KB, rel) else "файл не читается"
 
 
 def prune(folder: str) -> None:
@@ -410,18 +473,20 @@ def prune(folder: str) -> None:
 
 
 def grown(was: dict, cur: dict) -> dict:
-    """Чем cur отличается от was: числа — прибавкой, даты — новой, оценки и ответы владельца — целиком, {"=": значение}."""
+    """Чем cur прибавилось против was: числа — прибавкой, даты — новой, оценки и ответы владельца — целиком, {"=": значение}.
+    Убавиться нечему: меньше или нет вовсе — файл испорчен. Одну оценку снимает отказ."""
     out = {}
     for k, v in cur.items():
         w = was.get(k)
         if k in ("scores", "decisions") and isinstance(v, dict):
-            w = w if isinstance(w, dict) else {}
-            d = {**{p: {"=": x} for p, x in v.items() if w.get(p) != x}, **{p: {"=": None} for p in w if p not in v}}
+            w, said = w if isinstance(w, dict) else {}, cur.get("decisions") or {}
+            d = {p: {"=": x} for p, x in v.items() if w.get(p) != x}
+            d.update({p: {"=": None} for p in w if k == "scores" and p not in v and (said.get(p) or {}).get("answer", "accepted") != "accepted"})
         elif isinstance(v, dict):
             d = grown(w if isinstance(w, dict) else {}, v)
         elif isinstance(v, (int, float)) and not isinstance(v, bool):
             n = w if isinstance(w, (int, float)) else 0
-            if v != n or w is None:
+            if v > n or w is None:
                 out[k] = v - n
             continue
         elif isinstance(v, str) and v != w:
@@ -679,7 +744,8 @@ class Exchange:
         self.st = load("state.json")
         for k in ("at", "gone", "refused", "clash", "why", "offers", "ahead", "tasks", "projects", "local"):
             self.st.setdefault(k, {})
-        self.here, self.mirror = scan(KB), scan(MIRROR)
+        self.mirror = scan(MIRROR)
+        self.here = scan(KB, self.mirror)
         self.touched = self.read_touched()
         self.sent, self.laid, self.answered, self.denied = set(), set(), {}, {}
         self.confirm = not first and load("key.json").get("fresh", False)      # ключ новый: первый удачный обмен гасит прежний
@@ -734,7 +800,7 @@ class Exchange:
         Не ложится — запись в журнал: из-за одного файла остальные не ждут."""
         path = os.path.join(KB, rel)
         try:
-            if slurp(path) != seen:
+            if linked(KB, rel) or slurp(path) != seen:
                 return False
             if data is None and seen is not None:
                 os.remove(path)
@@ -769,8 +835,19 @@ class Exchange:
     def accepted(self) -> dict:
         return {**self.mirror, **{rel: self.here[rel] for rel in SERVICE if isinstance(self.here.get(rel), bytes)}}
 
+    def links(self) -> None:
+        """Символьные ссылки в папке базы: через них обмен не ходит. Агенту — один раз."""
+        now = sorted(rel for rel, data in self.here.items() if data is UNREAD and os.path.islink(os.path.join(KB, rel)))
+        if now and now != self.st.get("links"):
+            tell(f"В папке базы стоят символьные ссылки: {', '.join(now)}. Через них обмен не ходит: что за ними — не отдаётся, новое туда не ложится. Верни на их место настоящие папки и файлы.")
+        self.st["links"] = now
+
     # ── весь обмен ──
     def run(self) -> dict:
+        back = same_names(KB, self.here, self.mirror)
+        if back:
+            tell(f"Сменить в имени один регистр букв нельзя: на Mac это тот же файл, а в базе он зовётся по-прежнему. Вернул имена: {', '.join(back)}; тексты целы. Нужно другое имя — назови иначе.", self.owner(back[0])[0])
+        self.links()
         self.hear_whys()
         if not self.first:
             self.tidy()
@@ -869,7 +946,7 @@ class Exchange:
         born, bad, rows = {} if again else ages(KB), {}, []
         for rel, data in sorted(files.items()):
             if data is UNREAD:
-                bad[rel] = "файл не читается"
+                bad[rel] = unread(rel)
                 continue
             changed, added, *was = self.st["at"].get(rel) or born.get(rel) or [None, None]
             if data != self.mirror.get(rel):
@@ -918,6 +995,7 @@ class Exchange:
         """Пояснения команды why: лежат отдельно, пока обмен занят или нет сети."""
         box = os.path.join(EX, "why")
         own = self.own()
+        same = {fold(rel): rel for rel in own}
         for name in sorted(os.listdir(box)) if os.path.isdir(box) else []:
             path = os.path.join(box, name)
             try:
@@ -928,7 +1006,7 @@ class Exchange:
             if rels is None:                   # всё, что меняла эта сессия; кто менял, неизвестно — тоже её
                 who = {rel: self.owner(rel) for rel in own}
                 rels = [r for r, (s, c) in who.items() if (s == said.get("s") if s else c == "" or inside(c, said.get("c") or "/"))]
-            for rel in rels:
+            for rel in [same.get(fold(r), r) for r in rels]:
                 self.st["why"][rel] = {"why": said.get("why", ""), "s": said.get("s", ""), "c": said.get("c", "")}
             os.remove(path)
         self.st["why"] = {rel: w for rel, w in self.st["why"].items() if rel in own}
@@ -1070,6 +1148,8 @@ class Exchange:
             elif isinstance(have, bytes) and sha(have) == h:
                 self.mirrored(rel, have)       # уже лежит: прошлый обмен оборвался на полпути
                 at[rel] = when
+            elif have is UNREAD:
+                continue
             elif have == mine:                 # своей правки здесь нет
                 want.append(rel)
             elif mine is None and is_program(rel):      # папка не из этой базы: действует программа, принятая владельцем
@@ -1088,36 +1168,62 @@ class Exchange:
         self.install({rel: d for rel, d in fresh.items() if is_program(rel)}, files)
 
     def install(self, new: dict, files: dict) -> None:
-        """Принятые программы ставятся после пробы, все или ни одной: порознь они могут и не работать."""
-        mark = sha(json.dumps(sorted((rel, sha(d) if d is not None else "") for rel, d in new.items())).encode())
-        if not new or self.st.get("bad") == mark:
-            if not new and self.st.get("stuck"):
-                self.st.update(stuck=[], bad="")
+        """Принятые программы ставятся после пробы, все или ни одной: порознь они могут и не работать. Не прошли — снова через час.
+        Проба не успела — в следующий обмен, и только третья такая подряд — отказ."""
+        mark, bad, had = sha(json.dumps(sorted((rel, sha(d) if d is not None else "") for rel, d in new.items())).encode()), self.st.get("bad"), self.st.get("stuck") or []
+        bad = bad if isinstance(bad, dict) and bad.get("mark") == mark else {}
+        if not new or time.time() - bad.get("t", 0) < 3600:
+            if not new and had:
+                self.st.update(stuck=[], bad={})
             return
-        after = {**self.accepted(), **new}
-        errors = check({rel: d for rel, d in after.items() if d is not None}, list(new))
-        had = self.st.get("stuck") or []
-        self.st["stuck"], self.st["bad"] = [{"path": rel, "error": e} for rel, e in errors.items()], mark if errors else ""
+        after, late = {**self.accepted(), **new}, bad.get("late", 0) + 1
+        try:
+            errors, late = check({rel: d for rel, d in after.items() if d is not None}, list(new)), 0
+        except Unsure as err:
+            errors = {err.rel: "три пробы подряд не закончились вовремя"} if late > 2 else {}
+            if not errors:
+                self.st["bad"] = {"mark": mark, "late": late}
+                return log(str(err))
+        self.st["stuck"] = [{"path": rel, "error": e} for rel, e in errors.items()]
+        self.st["bad"] = {"mark": mark, "t": time.time(), "late": late} if errors else {}
         if errors:
             log(f"программы не поставлены: {errors}")
+        if errors and self.st["stuck"] != had:
             tell("Принятая программа здесь не запускается, работает прежняя: " + "; ".join(f"{rel} — {e}" for rel, e in errors.items()) + f". Исправь её в черновике ({ME} draft) и предложи снова.")
-        else:
+        if not errors:
             for rel, data in sorted(new.items(), key=lambda x: x[0] == "tools/hook.py"):      # крючок — последним: он зовёт остальные
                 if self.lay(rel, data, self.here.get(rel)) and data is not None:
                     self.st["at"][rel] = files[rel][1:]
             for name in os.listdir(DRAFTS) if os.path.isdir(DRAFTS) else []:
                 if os.path.isfile(os.path.join(DRAFTS, name, "from.json")):
                     draft(name, self.accepted())      # дальше в черновике правят уже от принятого
-        if errors or had:
+        if self.st["stuck"] != had:
             self.ask()                         # причина — у подключения на странице, сразу
+
+    def tally(self, base: bytes):
+        """Счётчики в папке: base от планировщика и своя прибавка сверху. Файл пуст, не читается или в нём не хватает записей —
+        это поломка, а не правка: вернётся base. → прибавка; файл занят — None, счётчики подождут следующего обмена."""
+        path = os.path.join(KB, USAGE)
+        if linked(KB, USAGE):
+            return None
+        try:
+            with lock(2, os.path.dirname(path)):
+                cur = as_counts(slurp(path))
+                add = grown(as_counts(self.mirror[USAGE]), cur) if USAGE in self.mirror else {}
+                new = grow(as_counts(base), add)
+                if new != cur:
+                    put(path, (json.dumps(new, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode())
+                self.here[USAGE] = slurp(path)
+                return add
+        except (OSError, TimeoutError) as err:
+            log(f"счётчики подождут: {err or 'их пишет другая сессия'}")
+            return None
 
     def grown(self) -> dict:
         """Прибавка счётчиков, которую сервер ещё не подтвердил."""
-        cur = self.here.get(USAGE)
-        if "counts" not in self.st and USAGE in self.mirror and isinstance(cur, bytes):
-            add = grown(as_counts(self.mirror[USAGE]), as_counts(cur))
-            if add:
-                self.st["counts"] = {"id": f"{time.time_ns()}-{os.getpid()}", "add": add, "upto": as_text(cur) or "{}"}
+        add = self.tally(self.mirror[USAGE]) if "counts" not in self.st and USAGE in self.mirror else None
+        if add:
+            self.st["counts"] = {"id": f"{time.time_ns()}-{os.getpid()}", "add": add, "upto": self.here[USAGE].decode()}
         return self.st.get("counts") or {}
 
     def counters(self) -> None:
@@ -1125,12 +1231,10 @@ class Exchange:
         if "counts" in self.st or (USAGE in self.mirror and time.time() - self.st.get("counted", 0) < DAY):
             return
         got = self.fetch([f"c/{USAGE}"]).get(f"c/{USAGE}")
+        if got and self.tally(got["text"].encode()) is None:
+            return
         if got:
-            path, base = os.path.join(KB, USAGE), got["text"].encode()
-            add = grown(as_counts(self.mirror.get(USAGE)), as_counts(slurp(path))) if USAGE in self.mirror else {}
-            put(path, (json.dumps(grow(as_counts(base), add), ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode())
-            self.here[USAGE] = slurp(path)
-            self.mirrored(USAGE, base)
+            self.mirrored(USAGE, got["text"].encode())
         self.st["counted"] = time.time()
 
     @staticmethod
@@ -1147,7 +1251,7 @@ class Exchange:
                 log(f"оглавление не собралось: {err.strip()[-300:]}")
         now = sorted(self.skills(self.here))
         if not self.first and ("tools/install.sh" in self.laid or now != self.st.get("skills")):
-            setup()
+            setup(self.st)
         self.st["skills"] = now
 
     # ── проекты ──
@@ -1308,14 +1412,16 @@ def safe(rel: str) -> bool:
     return bool(rel) and not rel.startswith("/") and all(p and p not in (".", "..", ".git", "__pycache__") for p in parts) and not re.search(r"[\0-\x1f\\:]", rel)
 
 
-def setup() -> str:
-    """Навыки и подсказки — установщиком базы. Молчит, когда получилось; ошибку вернёт словами."""
+def setup(st: dict):
+    """Навыки и подсказки — установщиком базы. → (код, слова). Код 3 — не поломка: стоит всё, кроме навыков, чьё имя здесь занято
+    своим. Об одном и том же говорит один раз."""
     code, _, err = run(["bash", os.path.join(KB, "tools", "install.sh"), "--quiet"], 60, cwd=KB)
-    if code:
-        log(f"установщик: {err.strip()[-300:]}")
-        tell(f"Общие навыки и подсказки не обновились: {(err.strip().splitlines() or ['без объяснения'])[-1][:200]}. Запусти сам: bash ~/.claude/knowledge-repo/claude-start/tools/install.sh")
-        return (err.strip().splitlines() or ["установщик не сработал"])[-1][:200]
-    return ""
+    said = err.strip()[-600:] or "без объяснения" if code else ""
+    if said and said != st.get("setup"):
+        log(f"установщик, код {code}: {said}")
+        tell(f"Подключены не все общие навыки:\n{said}" if code == 3 else f"Общие навыки и подсказки не обновились: {said.splitlines()[-1]}. Запусти сам: bash ~/.claude/knowledge-repo/claude-start/tools/install.sh")
+    st["setup"] = said
+    return code, said
 
 
 def exchange(wait: float, session: str = "", cwd: str = "", begin: bool = False) -> Exchange:
@@ -1380,7 +1486,7 @@ def since_last() -> float:
         return DAY
 
 
-def begin(session: str, cwd: str, wait: float = 3.0) -> str:
+def begin(session: str, cwd: str, wait: float = 2.4) -> str:
     """Начало сессии: обмен, ждём не дольше wait, дальше он идёт сам. → слова агенту."""
     try:
         if not connected():
@@ -1462,7 +1568,8 @@ def cmd_why(args: list) -> int:
     notes = collect(SESSION, os.getcwd())
     if notes:
         print(notes)
-    left = [rel for rel in rels or [] if rel not in ex.answered]
+    heard = {fold(rel) for rel in ex.answered}
+    left = [rel for rel in rels or [] if fold(rel) not in heard]
     if left or not (good or notes):
         print(f"Отдавать нечего: {', '.join(left) + ' — в базе уже такой' if left else 'своих правок в папке базы нет'}.")
     return 0 if len(good) == len(ex.answered) else 1
@@ -1713,7 +1820,7 @@ def cmd_connect(args: list) -> int:
             same = sum(1 for rel, row in files.items() if isinstance(ex.here.get(rel), bytes) and sha(ex.here[rel]) == row[0])
             print(f"База на месте: {KB.replace(HOME, '~', 1)}. Сверено: {same} из {len(files)}.", flush=True)
             for rel in [r for r, row in files.items() if not isinstance(ex.here.get(r), bytes) or sha(ex.here[r]) != row[0]]:
-                why = next((s["error"] for s in ex.st.get("stuck") or [] if s["path"] == rel), "") or ex.st["refused"].get(rel, {}).get("error") or "здесь лежит своя правка, она ждёт"
+                why = next((s["error"] for s in ex.st.get("stuck") or [] if s["path"] == rel), "") or ex.st["refused"].get(rel, {}).get("error") or (unread(rel) if ex.here.get(rel) is UNREAD else "здесь лежит своя правка, она ждёт")
                 print(f"  отличается {rel}: {why}")
         gave = [rel for rel, r in ex.answered.items() if r.get("ok")]
         if gave:
@@ -1724,10 +1831,12 @@ def cmd_connect(args: list) -> int:
         for path in ex.clones:
             if not os.path.islink(path) and os.path.realpath(path) != KB:
                 print(second_copy(ex, path), flush=True)
+        code, said = setup(ex.st)
         ex.save()
-        bad = setup()
-        if bad:
-            raise Trouble(f"навыки и подсказки не поставились: {bad}")
+        if code not in (0, 3):
+            raise Trouble(f"навыки и подсказки не поставились: {said.splitlines()[-1]}")
+        if code:
+            print(f"Замечание: {said}")
         store("key.json", {"base": net.base, "key": net.key, "name": ans["name"], "fresh": True})
         ex.confirm = True
         try:
