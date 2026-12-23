@@ -1,24 +1,30 @@
 #!/bin/bash
 # Подключает глобальные хуки и скиллы базы знаний к ~/.claude. Повторный запуск ничего не портит.
 #   install.sh           рассказывает, что сделано
-#   install.sh --quiet   на успехе молчит; ошибка — в stderr, код выхода не 0
+#   install.sh --quiet   на успехе молчит; остальное — в stderr
+# Код выхода: 0 — всё стоит; 3 — стоит всё, кроме навыков, чьё имя в ~/.claude/skills занято своим; другой — ничего не менял.
 set -euo pipefail
 KB="$(cd "$(dirname "$0")/.." && pwd)"
 QUIET=""
 if [ "${1:-}" = "--quiet" ]; then QUIET=1; fi
 
 KB="$KB" QUIET="$QUIET" python3 - <<'PY'
-import json, os, sys, tempfile
+import json, os, re, sys, tempfile
 
-kb, claude = os.environ["KB"], os.path.expanduser("~/.claude")
+claude = os.path.expanduser("~/.claude")
+kb = os.path.join(claude, "knowledge-repo", "claude-start")  # хуки и ссылки ведут только сюда
+if not os.path.isdir(kb) or not os.path.samefile(kb, os.environ["KB"]):
+    sys.exit(f"запускать из папки базы: bash ~/.claude/knowledge-repo/claude-start/tools/install.sh — здесь её копия ({os.environ['KB']}); ничего не менял")
 say = (lambda _: None) if os.environ["QUIET"] else print
 base, links = os.path.join(kb, "knowledge", "skills"), os.path.join(claude, "skills")
-hook = lambda ev: f'python3 "{kb}/tools/hook.py" {ev}'
+# «|| true»: без него пропавший hook.py — код 2 — запретил бы любое действие во всех сессиях. На начале сессии вместо
+# пропавшего хука идёт сам обмен: он и вернёт файл на место.
+hook = lambda ev, instead="": f'python3 "{kb}/tools/hook.py" {ev}{instead} || true'
 WANT = {
     "UserPromptSubmit": (None, hook("prompt"), 10),
     "PreToolUse": ("*", hook("tool"), 10),  # все инструменты: уровень нейронки, папка базы, записки обмена; Bash — ещё и уроки
     "PostToolUse": ("AskUserQuestion", hook("ask"), 10),
-    "SessionStart": (None, hook("session-start"), 10),
+    "SessionStart": (None, hook("session-start", f' || python3 "{kb}/tools/sync.py" _round'), 10),
     "Stop": (None, hook("stop"), 15),
 }
 
@@ -32,8 +38,7 @@ def is_global(name):
         return False
 
 
-# Папка базы неполная (обмен прерван, стёрт файл) — не трогаем ничего: пропавший hook.py запретил бы любое действие
-# во всех сессиях, а пустой список навыков снял бы все ссылки.
+# Папка базы неполная (обмен прерван, стёрт файл) — не трогаем ничего: пустой список навыков снял бы все ссылки.
 wanted = sorted(name for name in (os.listdir(base) if os.path.isdir(base) else []) if is_global(name))
 if not wanted or not os.path.isfile(os.path.join(kb, "tools", "hook.py")):
     sys.exit(f"папка базы неполная: {kb} — нет tools/hook.py или общих навыков; ничего не менял")
@@ -51,9 +56,9 @@ try:
     added = 0
     for event, (matcher, cmd, timeout) in WANT.items():
         entries = hooks.setdefault(event, [])
-        # убрать старые версии этого же хука (другой путь базы), оставить чужие
+        # убрать старые версии этого же хука (другой путь базы, другой вид команды), оставить чужие
         for e in entries:
-            e["hooks"] = [h for h in e.get("hooks", []) if "tools/hook.py" not in h.get("command", "") or h["command"] == cmd]
+            e["hooks"] = [h for h in e.get("hooks", []) if "claude-start/tools/hook.py" not in h.get("command", "") or h["command"] == cmd]
         entries[:] = [e for e in entries if e.get("hooks")]
         if any(h.get("command") == cmd for e in entries for h in e["hooks"]):
             continue
@@ -75,9 +80,12 @@ say(f"hooks: добавлено {added}, всего событий подклю�
 troubles = []
 for name in wanted:
     link, target = os.path.join(links, name), os.path.join(base, name)
-    if os.path.exists(link) and not os.path.islink(link):
-        troubles.append(f"навык {name}: в ~/.claude/skills лежит своя папка с этим именем, общий не подключён — переименуй её или убери")
-        continue
+    if os.path.lexists(link):
+        # своё под этим именем — папка или ссылка не в базу — не трогаем; прежняя ссылка в базу (другой её путь) — наша
+        own = "папка" if not os.path.islink(link) else "" if re.search(r"claude-start/knowledge/skills/[^/]+/?$", os.readlink(link)) else "ссылка"
+        if own:
+            troubles.append(f"навык {name}: в ~/.claude/skills лежит своя {own} с этим именем, общий не подключён — переименуй её или убери")
+            continue
     if not os.path.islink(link) or os.readlink(link) != target:
         tmp = os.path.join(links, f".{name}.new")
         if os.path.lexists(tmp):
@@ -91,7 +99,8 @@ for name in sorted(os.listdir(links)):  # навыка в базе больше 
         os.unlink(link)
         say(f"skill (global): {name} — в базе больше нет, ссылка убрана")
 if troubles:
-    sys.exit("\n".join(troubles))
+    print("\n".join(troubles), file=sys.stderr)
+    sys.exit(3)
 PY
 
 if [ -z "$QUIET" ]; then

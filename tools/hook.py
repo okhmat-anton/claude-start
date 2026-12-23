@@ -37,6 +37,7 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import functools
+import glob
 import json
 import os
 import re
@@ -128,6 +129,8 @@ def looks_like_task(prompt: str) -> bool:
 
 def detect_tier(prompt: str) -> str | None:
     """Уровень, названный в промте; None — не назван или назван двусмысленно (в обоих случаях — спросить)."""
+    # пробелы подряд — в один: на вставленной таблице в тысячи пробелов образцы считали бы их по кругу секундами
+    prompt = re.sub(r"\s+", lambda m: "\n" if "\n" in m[0] else " ", prompt)
     found = [t for t, rx in TIER_RE.items() if rx.search(prompt)]
     return found[0] if len(found) == 1 else None
 
@@ -412,7 +415,9 @@ EDITORS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 # «restore» и «switch» — новые имена «checkout», «revert» и «cherry-pick» — тоже коммит
 GIT_STOPPED = frozenset("pull push commit merge rebase reset checkout clean stash restore switch revert cherry-pick".split())
 GIT_READS = frozenset("log show diff status blame grep ls-files rev-parse rev-list branch remote config describe".split())
-BASE_SIGN = re.compile(r"knowledge-repo|\.claude/skills")  # навыки в ~/.claude/skills — ссылки в папку базы
+BASE_SIGN = re.compile(r"knowledge-repo|\.claude/skills", re.I)  # навыки в ~/.claude/skills — ссылки в папку базы
+NOT_OURS = re.compile(r"(?:^|/)(?:\.git|__pycache__|node_modules)(?:/|$)|(?:^|/)\.DS_Store$|\.pyc$|\.tmp(?:\.|$)|\.sw[a-p]$|~$")  # мусор: обмен его не видит
+LONG_COMMAND = 30_000  # знаков: такая команда — содержимое файла, разбирать её по словам дольше, чем выполнить
 _OPERATORS = "();<>|&\n"
 _WRAPPERS = frozenset("sudo env time command nohup exec then do else elif if while until ! { timeout gtimeout nice".split())
 _RUNNERS = frozenset("node bash sh zsh".split())
@@ -469,10 +474,16 @@ def connection_note() -> str:
     return BROKEN.format(why=why) if why and (kb.EXCHANGE / "key.json").exists() else NOT_CONNECTED
 
 
+def under(real: str, base: str) -> str:
+    """Место настоящего пути внутри папки базы («knowledge/lessons/x.md»; «.» — она сама); снаружи — "". Регистр букв не
+    важен: на Mac «Claude-Start» — та же папка."""
+    if real.lower() == base.lower():
+        return "."
+    return real[len(base) + 1:] if real[:len(base) + 1].lower() == f"{base}/".lower() else ""
+
+
 def in_base(path: str, base: str) -> str:
-    """Путь внутри папки базы («knowledge/lessons/x.md»; «.» — она сама); снаружи — ""."""
-    rel = os.path.relpath(os.path.realpath(path), base)
-    return "" if rel == ".." or rel.startswith("../") else rel
+    return under(os.path.realpath(path), base)
 
 
 def shell_steps(cmd: str, cwd: str) -> list[tuple[str, list[str], list[str]]]:
@@ -529,15 +540,20 @@ def shell_steps(cmd: str, cwd: str) -> list[tuple[str, list[str], list[str]]]:
     return steps
 
 
-def git_step(words: list[str], here: str) -> tuple[str, str]:
-    """(подкоманда git, папка, где она сработает); команда не git — ("", "")."""
+def unwrapped(words: list[str]) -> list[str]:
+    """Команда без обёрток перед ней: sudo, env A=b, timeout 30, then."""
     i = 0
     while i < len(words) and (words[i] in _WRAPPERS or re.match(r"\w+=", words[i])
                               or (i and re.fullmatch(r"-\S*|\d+[smh]?", words[i]))):
         i += 1
-    if i >= len(words) or os.path.basename(words[i]) != "git":
+    return words[i:]
+
+
+def git_step(words: list[str], here: str) -> tuple[str, str]:
+    """(подкоманда git, папка, где она сработает); команда не git — ("", "")."""
+    words, i = unwrapped(words), 1
+    if not words or os.path.basename(words[0]) != "git":
         return "", ""
-    i += 1
     while i < len(words) and words[i].startswith("-"):
         name, eq, value = words[i].partition("=")
         if name in ("-C", "-c", "--git-dir", "--work-tree") and not eq:
@@ -547,6 +563,43 @@ def git_step(words: list[str], here: str) -> tuple[str, str]:
             here = os.path.join(here, value)
         i += 1
     return (words[i] if i < len(words) else ""), here
+
+
+def _files_in(path: str) -> list[str]:
+    """Файлы папки путями от неё; у файла, ссылки и того, чего нет, — [""]."""
+    if os.path.islink(path) or not os.path.isdir(path):
+        return [""]
+    return [os.path.relpath(os.path.join(at, n), path) for at, _, names in os.walk(path) for n in names]
+
+
+def programs_written(step: tuple[str, list[str], list[str]], base: str) -> list[str]:
+    """Программы базы, которые команда прямо меняет в её папке: перенаправление, rm, mv, cp, tee, sed -i. Остальные способы
+    не разбираем: принятую программу на место вернёт обмен."""
+    here, words, writes = step
+    words, args = unwrapped(words), []
+    name = os.path.basename(words[0]) if words else ""
+    for a in (os.path.join(here, w) for w in words[1:] if w and not w.startswith("-")):
+        args += sorted(glob.glob(a)) if re.search(r"[*?\[]", a) else [a]
+    aims = [(os.path.join(here, w), "", False) for w in writes]  # (что меняют, откуда содержимое, саму ли запись в папке)
+    if name in ("rm", "unlink"):
+        aims += [(a, a, True) for a in args if os.path.lexists(a)]
+    elif name in ("sed", "perl") and any(re.match(r"-\w*i|--in-place", w) for w in words[1:]):
+        aims += [(a, "", False) for a in args if os.path.isfile(a)]
+    elif name in ("tee", "truncate"):
+        aims += [(a, "", False) for a in args]
+    elif name in ("mv", "cp", "install", "ln") and len(args) > 1:
+        *what, to = args
+        aims += [(os.path.join(to, os.path.basename(a)) if os.path.isdir(to) else to, a, False) for a in what]
+        aims += [(a, a, True) for a in what if name == "mv" and os.path.lexists(a)]
+    out = []
+    for path, source, entry in aims:
+        # rm и mv убирают саму запись: ссылка в ~/.claude/skills — не то, на что она ведёт
+        real = os.path.join(os.path.realpath(os.path.dirname(path)), os.path.basename(path)) if entry and os.path.islink(path) else os.path.realpath(path)
+        rel = under(real, base)
+        files = [f"{rel}/{f}" if f else rel for f in _files_in(source or path)] if rel else []
+        if any(call_exchange("is_program", f) for f in files if not NOT_OURS.search(f)):
+            out.append("вся папка" if rel == "." else rel)
+    return out
 
 
 def writes_base(step: tuple[str, list[str], list[str]], base: str) -> bool:
@@ -595,10 +648,16 @@ def base_guard(inp: dict) -> str:
     cmd = str(tin.get("command") or "") if tool == "Bash" else ""
     if not cmd or not (BASE_SIGN.search(cmd) or base in cmd or in_base(cwd, base)):
         return ""
+    if len(cmd) > LONG_COMMAND:
+        call_exchange("touch", session, cwd, "*")
+        return ""
     steps = shell_steps(cmd, cwd)
     subs = [sub for sub, where in (git_step(words, here) for here, words, _ in steps) if sub in GIT_STOPPED and in_base(where, base)]
     if subs:
         return NO_GIT.format(base=base, subs=", ".join(dict.fromkeys(subs)))
+    programs = list(dict.fromkeys(p for s in steps for p in programs_written(s, base)))
+    if programs:
+        return DRAFT_FIRST.format(rel=", ".join(programs[:3]) + (f" и ещё {len(programs) - 3}" if len(programs) > 3 else ""), base=base)
     inside = "".join(m.group(0) for m in HEREDOC.finditer(cmd))  # скрипт, который пишет в базу, стоит в самом heredoc
     if not steps or BASE_SIGN.search(inside) or any(writes_base(s, base) for s in steps):
         call_exchange("touch", session, cwd, "*")
@@ -682,7 +741,7 @@ def remember_shown(f: Path, shown: set[str], names: list[str], project: str) -> 
     save_shown(f, shown, names)
     try:
         kb.record_usage(names, "shown", project)
-    except OSError:
+    except (OSError, ValueError):  # занято или не читается: показ урока важнее счётчика
         pass
 
 
@@ -695,7 +754,7 @@ def on_prompt(inp: dict) -> None:
         return
     root, project, stack = project_of(inp.get("cwd", ""))
     # 1. поправка владельца → журнал для retro
-    if (root / ".claude").is_dir() and CORRECTION_MARKERS.search(prompt) and len(prompt) < 2000:
+    if len(prompt) < 2000 and (root / ".claude").is_dir() and CORRECTION_MARKERS.search(prompt):
         log = root / ".claude" / "corrections.log"
         excerpt = " ".join(prompt.split())[:240]
         try:
@@ -732,7 +791,8 @@ def command_hint(inp: dict) -> str:
     """Уроки базы по шаблону команды Bash; нет подходящих — ""."""
     if inp.get("tool_name") != "Bash":
         return ""
-    cmd = strip_heredocs(str((inp.get("tool_input") or {}).get("command") or ""))
+    cmd = str((inp.get("tool_input") or {}).get("command") or "")
+    cmd = strip_heredocs(cmd) if len(cmd) <= LONG_COMMAND else ""
     if not cmd or len(cmd) > 1500:  # длинная команда — это запись файла, не действие
         return ""
     root, project, stack = project_of(inp.get("cwd", ""))
@@ -762,7 +822,12 @@ def on_tool(inp: dict) -> None:
         return
     # записки — самой сессии: помощник их прочтёт и унесёт с собой
     notes = "" if inp.get("agent_id") else exchange_says("tick", inp)
-    text = "\n\n".join(t for t in (notes, command_hint(inp)) if t)
+    try:
+        hint = command_hint(inp)
+    except Exception as ex:  # noqa: BLE001 — записка уже снята с очереди: без ответа хука она пропала бы
+        hint = ""
+        print(f"knowledge hook: уроки по команде: {ex}", file=sys.stderr)
+    text = "\n\n".join(t for t in (notes, hint) if t)
     if text:
         _pre_tool(additionalContext=text)
 
@@ -805,7 +870,7 @@ def _tool_hook_installed() -> bool:
     install.sh, и файлы базы могут обновиться раньше него. Не прочитали — True."""
     try:
         hooks = json.loads((Path.home() / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {})
-        return any(str(h.get("command", "")).endswith("hook.py\" tool")
+        return any(re.search(r'hook\.py" tool(?:\s|$)', str(h.get("command", "")))
                    for e in hooks.get("PreToolUse", []) for h in e.get("hooks", []))
     except (OSError, json.JSONDecodeError, AttributeError, TypeError):
         return True
@@ -813,7 +878,7 @@ def _tool_hook_installed() -> bool:
 
 def on_session_start(inp: dict) -> None:
     root, project, stack = project_of(inp.get("cwd", ""))
-    words = exchange_says("begin", inp, 3.0)  # до всего остального: свежее из планировщика — уже в файлах базы
+    words = exchange_says("begin", inp, 2.4)  # до всего остального: свежее из планировщика — уже в файлах базы; с запуском — до 3 с
     if words:
         print(words)
     notes: list[str] = [n for n in (connection_note(),) if n]

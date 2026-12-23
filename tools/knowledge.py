@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import bisect
+import contextlib
 import datetime as dt
 from collections import namedtuple
 import fnmatch
@@ -28,6 +29,7 @@ import json
 import os
 import re
 import sys
+import time
 import zlib
 from pathlib import Path
 
@@ -249,34 +251,66 @@ def find_unit(name: str) -> Unit | None:
 # --------------------------------------------------------------------------- usage
 
 
+class BrokenUsage(ValueError):
+    """usage.json есть, а не читается."""
+
+
+def _read_usage() -> dict:
+    data = json.loads(USAGE.read_text(encoding="utf-8")) if USAGE.exists() else {}
+    if not isinstance(data, dict):
+        raise ValueError("внутри не набор записей")
+    return {name: rec for name, rec in data.items() if isinstance(rec, dict)}
+
+
 def load_usage() -> dict:
-    if USAGE.exists():
+    """Счётчики показов и ответы владельца на улучшения; не читается — как пустые."""
+    try:
+        return _read_usage()
+    except (OSError, ValueError):
+        return {}
+
+
+@contextlib.contextmanager
+def usage_change(wait: float = 2.0):
+    """Счётчики на запись: прочитать, дать поменять, записать. Под замком на папке knowledge — его берут хуки всех сессий и
+    обмен. Файл не читается — BrokenUsage и ни байта поверх: пустая запись стёрла бы ответы владельца на улучшения."""
+    import fcntl
+    at, end = os.open(KB, os.O_RDONLY), time.monotonic() + wait
+    tmp = USAGE.with_name(f"{USAGE.name}.tmp.{os.getpid()}")
+    try:
+        while True:
+            try:
+                fcntl.flock(at, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if time.monotonic() > end:
+                    raise TimeoutError("счётчики базы сейчас пишет другая сессия — повтори через минуту") from None
+                time.sleep(0.02)
         try:
-            return json.loads(USAGE.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            return {}
-    return {}
-
-
-def save_usage(data: dict) -> None:
-    tmp = USAGE.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    os.replace(tmp, USAGE)
+            data = _read_usage()
+        except ValueError as ex:
+            raise BrokenUsage(f"{_tilde(USAGE)} не читается ({ex}), в нём ответы владельца на улучшения — поверх не пишу. "
+                              "Вернёт обмен: python3 tools/sync.py round") from None
+        yield data
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(tmp, USAGE)
+    finally:
+        tmp.unlink(missing_ok=True)
+        os.close(at)
 
 
 def record_usage(names: list[str], field: str, project: str | None) -> None:
     if not names:
         return
-    data = load_usage()
     today = dt.date.today().isoformat()
-    for n in names:
-        rec = data.setdefault(n, {"shown": 0, "applied": 0, "projects": {}})
-        rec[field] = rec.get(field, 0) + 1
-        rec["last_" + field] = today
-        if project:
-            p = rec.setdefault("projects", {})
-            p[project] = p.get(project, 0) + (1 if field == "applied" else 0)
-    save_usage(data)
+    with usage_change() as data:
+        for n in names:
+            rec = data.setdefault(n, {"shown": 0, "applied": 0, "projects": {}})
+            rec[field] = rec.get(field, 0) + 1
+            rec["last_" + field] = today
+            if project:
+                p = rec.setdefault("projects", {})
+                p[project] = p.get(project, 0) + (1 if field == "applied" else 0)
 
 
 # --------------------------------------------------------------------------- lint
@@ -571,9 +605,8 @@ def vote(name: str, project: str, answer: str, score: float | None = None, reaso
     u = find_unit(name)
     if not u or u.kind != "improvement":
         raise SystemExit(f"улучшения '{name}' нет (knowledge/improvements/{name}.md)")
-    data = load_usage()
-    rec = _record_decision(data, name, project, answer, score, reason)
-    save_usage(data)
+    with usage_change() as data:
+        rec = _record_decision(data, name, project, answer, score, reason)
     u = _sync_unit(u, rec)
     INDEX.write_text(build_index(), encoding="utf-8")
     if memory:
@@ -698,6 +731,11 @@ def project_copies() -> list[dict]:
     return out
 
 
+def _project_name(rec: dict) -> str:
+    """Имя проекта; без имени — папка, без папки — номер."""
+    return str(rec.get("name") or os.path.basename(str(rec.get("dir") or "")) or rec.get("pid") or "без имени")
+
+
 def library() -> list[Text]:
     """Всё, где ищем: тексты общей базы и копии знаний проектов."""
     out = []
@@ -717,7 +755,7 @@ def library() -> list[Text]:
         near = here == home or home in here.parents
         for t in rec["texts"]:
             kind = _KIND_RU.get(str(t.get("kind")), "протокол")
-            out.append(Text(2 if kind == "память" else 1, f"{'этот проект, ' if near else ''}«{rec.get('name') or rec.get('pid')}»: ", kind,
+            out.append(Text(2 if kind == "память" else 1, f"{'этот проект, ' if near else ''}«{_project_name(rec)}»: ", kind,
                             str(t.get("title") or t.get("path") or ""), str(t.get("text") or ""), str(t["id"]), 0, bool(t.get("arch")),
                             str(t.get("changed") or ""), near))
     return out
@@ -798,14 +836,14 @@ def show(name: str) -> str | None:
     for rec in project_copies():
         for t in rec["texts"]:
             if t["id"] == name:
-                return f"Проект «{rec.get('name')}», {t.get('path')}: {t.get('title')}\n\n{t.get('text')}"
+                return f"Проект «{_project_name(rec)}», {t.get('path')}: {t.get('title')}\n\n{t.get('text')}"
     return None
 
 
 def titles() -> str:
     """Заголовки всех уроков проектов одним списком: по ним уборка находит то, что повторилось в двух и больше проектах."""
     out, total, own = [], 0, 0
-    for rec in sorted(project_copies(), key=lambda r: str(r.get("name"))):
+    for rec in sorted(project_copies(), key=_project_name):
         files: dict[str, list[str]] = {}
         for t in rec["texts"]:
             if t.get("kind") != "lesson" or t.get("arch"):
@@ -816,7 +854,7 @@ def titles() -> str:
             where, _, number = str(t["id"]).partition("#")
             files.setdefault(where, []).append(f"- {'#' + number + ' ' if number else ''}{t.get('title')}{' · в базе' if sent else ''}")
         for where, rows in files.items():
-            out += ["", f"## {rec.get('name')} — {where}", *rows]
+            out += ["", f"## {_project_name(rec)} — {where}", *rows]
     if not total:
         return "Уроков проектов на этом компьютере нет: их приносит обмен с планировщиком (sync.py status)."
     head = f"Уроки проектов: {total}, из них уже в базе {own}. Прочитать один: knowledge.py show '<файл>#<номер>'."
@@ -1083,10 +1121,9 @@ def new_unit(name: str, description: str, stack: list[str], seen_in: list[str], 
     path.parent.mkdir(exist_ok=True)
     path.write_text(text, encoding="utf-8")
     if improvement and seen_in:  # проект-источник уже принял улучшение — это его первый голос
-        data = load_usage()
-        for proj in seen_in:
-            _record_decision(data, name, proj, "accepted")
-        save_usage(data)
+        with usage_change() as data:
+            for proj in seen_in:
+                _record_decision(data, name, proj, "accepted")
     return path
 
 
@@ -1219,7 +1256,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.cmd == "gc":
         if a.done:
-            save_usage({**load_usage(), "_gc": {"last": dt.date.today().isoformat()}})
+            with usage_change() as data:
+                data["_gc"] = {"last": dt.date.today().isoformat()}
             print("уборка отмечена, напоминание — через месяц")
             return 0
         print(gc_report())
@@ -1238,4 +1276,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except (BrokenUsage, TimeoutError) as err:
+        sys.exit(str(err))

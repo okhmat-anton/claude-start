@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -155,7 +156,7 @@ class HookTest(Home):
         self.connect()
         self.say("begin", "Владелец поправил урок: было «а» → стало «б».")
         out = self.hook("session-start")
-        self.assertEqual(self.calls("begin"), [["begin", "s1", str(self.shop), 3.0]])
+        self.assertEqual(self.calls("begin"), [["begin", "s1", str(self.shop), 2.4]])
         self.assertTrue(out.startswith("Владелец поправил урок"), out)
         self.assertNotIn("подключите компьютер", out)
 
@@ -299,6 +300,93 @@ class HookTest(Home):
         self.assertEqual([c[3] for c in self.calls("touch")],
                          [str(self.kb / "knowledge/lessons/x.md"), str(self.kb / "evals/cases.json"), str(self.shop / "app.py"), str(draft)])
 
+    def test_programs_changed_by_a_command(self):
+        """Команда прямо пишет в программу базы — стоп с тем же советом, что у правки файла. Тексты, мусор, чтение и сама
+        ссылка в ~/.claude/skills — можно."""
+        self.connect()
+        kb, draft = "~/.claude/knowledge-repo/claude-start", self.home / ".claude/knowledge-repo/drafts/shop/claude-start/tools"
+        draft.mkdir(parents=True)
+        (draft / "hook.py").write_text("x = 1\n")
+        skill, texts = self.shop / "new-skill", self.shop / "only-texts"
+        for folder, name in ((skill, "run.sh"), (texts, "SKILL.md")):
+            folder.mkdir()
+            (folder / name).write_text("x")
+        cache = self.kb / "tools/__pycache__"
+        cache.mkdir(exist_ok=True)
+        (cache / "hook.cpython-39.pyc").write_text("x")
+        alias = self.links / "tz-alias"
+        alias.symlink_to(self.kb / "knowledge/skills/spec-write")
+        for made in (draft.parents[2], skill, texts, cache):
+            self.addCleanup(shutil.rmtree, made, ignore_errors=True)
+        self.addCleanup(alias.unlink, missing_ok=True)
+        stopped = {
+            f"rm {kb}/tools/hook.py": "tools/hook.py",
+            f"cd {kb} && rm -rf tools && ls": "tools",
+            f"rm -rf {kb}": "вся папка",
+            f"echo 'x = 1' >> {kb}/tools/hook.py": "tools/hook.py",
+            f"cat > {kb}/tools/fresh.py <<'EOF'\nx = 1\nEOF": "tools/fresh.py",
+            f"cp {draft}/hook.py {kb}/tools/": "tools/hook.py",
+            f"mv {kb}/Makefile /tmp/zz-makefile": "Makefile",
+            f"cd {kb}/tools; sed -i '' 's/a/b/' *.py": "tools/evals.py, tools/hook.py, tools/knowledge.py и ещё 2",
+            f"perl -pi -e 's/a/b/' {kb}/tools/install.sh": "tools/install.sh",
+            f"cat x | sudo tee {kb}/tools/install.sh": "tools/install.sh",
+            "cp a.js ~/.claude/skills/spec-write/tz.js": "knowledge/skills/spec-write/tz.js",
+            f"cp -R {skill} {kb}/knowledge/skills/": "knowledge/skills/new-skill",
+            "rm -r ~/.claude/Knowledge-Repo/Claude-Start/tools/evals.py": "tools/evals.py",
+        }
+        if not (self.home / ".claude/Knowledge-Repo").exists():  # диск различает регистр — это другая папка
+            stopped.popitem()
+        for cmd, rel in stopped.items():
+            with self.subTest(cmd=cmd):
+                out = self.pre("Bash", command=cmd)
+                self.assertEqual(out.get("permissionDecision"), "deny")
+                self.assertTrue(out["permissionDecisionReason"].startswith(f"{rel} — программа базы, правь в черновике"), out)
+        for cmd in (f"rm -rf {kb}/tools/__pycache__", f"rm {kb}/tools/no-such.py", f"rm {kb}/knowledge/lessons/nginx-stale-upstream-after-recreate.md",
+                    f"cp -R {texts} {kb}/knowledge/skills/", f"cp {kb}/tools/hook.py {self.shop}/", f"cat {kb}/tools/hook.py > {self.shop}/copy.py",
+                    f"sed -n '1,3p' {kb}/tools/hook.py", f"python3 {kb}/tools/hook.py prompt 2>&1", "rm ~/.claude/skills/tz-alias",
+                    f"rm {draft}/hook.py", f"python3 {kb}/tools/knowledge.py lint > /dev/null 2>&1"):
+            with self.subTest(cmd=cmd):
+                self.assertNotIn("permissionDecision", self.pre("Bash", command=cmd))
+        self.tearDown()  # не подключён — всё, как раньше
+        self.assertNotIn("permissionDecision", self.pre("Bash", command=f"rm {kb}/tools/hook.py"))
+
+    def test_base_by_another_case(self):
+        """На диске Mac «Knowledge-Repo/Claude-Start» — та же папка: запреты и отметка правки обязаны её узнать."""
+        self.connect()
+        other = self.home / ".claude/Knowledge-Repo/Claude-Start"
+        if not other.exists():
+            self.skipTest("диск различает регистр")
+        self.assertIn("tools/hook.py — программа базы", self.pre("Edit", file_path=str(other / "tools/hook.py"))["permissionDecisionReason"])
+        self.assertIn("sync.py why", self.pre("Bash", command=f"cd {other} && git push")["permissionDecisionReason"])
+        self.assertEqual(self.pre("Bash", command=f"echo x >> {other}/README.md"), {})
+        self.assertEqual(len(self.calls("touch")), 1)
+
+    def test_failed_lesson_does_not_eat_the_note(self):
+        """Подбор урока упал — записка обмена всё равно доходит: второй раз её не принесут."""
+        self.connect()
+        self.say("tick", "Правка не принята: строка длиннее 160 знаков.")
+        shown = self.home / ".claude/knowledge-shown"
+        shown.parent.mkdir(exist_ok=True)
+        shown.write_text("здесь должна быть папка")
+        try:
+            self.assertEqual(self.pre("Bash", command=self.LESSON)["additionalContext"], "Правка не принята: строка длиннее 160 знаков.")
+        finally:
+            shown.unlink()
+
+    def test_big_input_is_not_slow(self):
+        """Вставленная таблица в десятки тысяч пробелов и команда-файл в сотни килобайт: хук отвечает сразу, правка базы отмечена."""
+        self.connect()
+        gap = " " * 60_000
+        script = "cat > ~/.claude/knowledge-repo/claude-start/knowledge/lessons/zz.md <<'EOF'\n" + "cout << a << b;\n" * 12_000 + "EOF"
+        for event, inp in (("prompt", {"prompt": f"задача{gap}в таблице{gap}сложная"}), ("prompt", {"prompt": f"{gap}сложная"}),
+                           ("tool", {"tool_name": "Bash", "tool_input": {"command": script}})):
+            with self.subTest(event=event):
+                began = time.monotonic()
+                self.hook(event, **inp)
+                self.assertLess(time.monotonic() - began, 2.5)
+        self.assertEqual([c[3] for c in self.calls("touch")], ["*"])
+        self.assertIn("Уровень задачи: сложная", self.hook("prompt", prompt=f"\n\n  Сложная   задача:{gap}переделай оплату", session_id="s9"))
+
     def test_old_git_way(self):
         """Отправлять и скачивать базу не нужно: останавливаются команды git в её папке — и только в ней."""
         self.connect()
@@ -372,8 +460,10 @@ class InstallTest(Home):
         self.assertEqual((r.returncode, r.stderr), (0, ""))
         self.assertIn("добавлено 5", r.stdout)
         hooks = json.loads(self.settings.read_text())["hooks"]
-        self.assertEqual({e: v[0]["hooks"][0]["command"].split()[-1] for e, v in hooks.items()},
-                         {"UserPromptSubmit": "prompt", "PreToolUse": "tool", "PostToolUse": "ask", "SessionStart": "session-start", "Stop": "stop"})
+        call = f'python3 "{self.kb}/tools/hook.py"'
+        self.assertEqual({e: v[0]["hooks"][0]["command"] for e, v in hooks.items()},
+                         {"UserPromptSubmit": f"{call} prompt || true", "PreToolUse": f"{call} tool || true", "PostToolUse": f"{call} ask || true",
+                          "SessionStart": f'{call} session-start || python3 "{self.kb}/tools/sync.py" _round || true', "Stop": f"{call} stop || true"})
         self.assertEqual(hooks["PreToolUse"][0]["matcher"], "*")
         for name in ("task-tier", "style-base", "daily-sync", "knowledge-sync", "start"):
             self.assertTrue((self.links / name / "SKILL.md").is_file(), name)
@@ -385,9 +475,9 @@ class InstallTest(Home):
 
     def test_foreign_settings_survive(self):
         real = self.home / "dotfiles.json"
-        mine = {"type": "command", "command": "мой-хук"}
-        real.write_text(json.dumps({"model": "opus", "hooks": {"Stop": [{"hooks": [mine, {"type": "command", "command": 'python3 "/old/tools/hook.py" stop'}]}],
-                                                              "Notification": [{"hooks": [mine]}]}}))
+        mine, alike = {"type": "command", "command": "мой-хук"}, {"type": "command", "command": 'python3 "/my/dotfiles/tools/hook.py" stop'}
+        ours = [{"type": "command", "command": c} for c in ('python3 "/old/claude-start/tools/hook.py" stop', f'python3 "{self.kb}/tools/hook.py" stop')]
+        real.write_text(json.dumps({"model": "opus", "hooks": {"Stop": [{"hooks": [mine, *ours, alike]}], "Notification": [{"hooks": [mine]}]}}))
         real.chmod(0o640)
         self.settings.symlink_to(real)
         self.assertEqual(self.install("--quiet").returncode, 0)
@@ -395,8 +485,44 @@ class InstallTest(Home):
         self.assertEqual(real.stat().st_mode & 0o777, 0o640)
         data = json.loads(real.read_text())
         self.assertEqual((data["model"], data["hooks"]["Notification"]), ("opus", [{"hooks": [mine]}]))
-        self.assertEqual([h["command"] for e in data["hooks"]["Stop"] for h in e["hooks"]], ["мой-хук", f'python3 "{self.kb}/tools/hook.py" stop'])
+        self.assertEqual([h["command"] for e in data["hooks"]["Stop"] for h in e["hooks"]],
+                         ["мой-хук", alike["command"], f'python3 "{self.kb}/tools/hook.py" stop || true'])
         self.assertEqual([f.name for f in real.parent.glob(".settings.*")], [])
+
+    def test_missing_hook_does_not_stop_the_work(self):
+        """hook.py пропал: Python выходит с кодом 2, а он в Claude Code — запрет действия. Команды хуков обязаны выйти с нулём,
+        а начало сессии — позвать обмен: он вернёт файл."""
+        self.install("--quiet")
+        commands = {e: v[0]["hooks"][0]["command"] for e, v in json.loads(self.settings.read_text())["hooks"].items()}
+        (self.kb / "tools/sync.py").write_text("import pathlib, sys\npathlib.Path.home().joinpath('round.txt').write_text(' '.join(sys.argv[1:]))\n")
+        (self.kb / "tools/hook.py").rename(self.kb / "tools/lost.py")
+        try:
+            for event, command in commands.items():
+                with self.subTest(event=event):
+                    r = self.run_tool("sh", "-c", command, stdin="{}")
+                    self.assertEqual((r.returncode, r.stdout), (0, ""))
+                    self.assertEqual((self.home / "round.txt").exists(), event == "SessionStart")
+                    (self.home / "round.txt").unlink(missing_ok=True)
+        finally:
+            (self.kb / "tools/lost.py").rename(self.kb / "tools/hook.py")
+        r = self.run_tool("sh", "-c", commands["PreToolUse"], stdin=json.dumps({"tool_name": "AskUserQuestion"}))
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))  # хук на месте — работает он, а не запасной путь
+
+    def test_only_from_the_base_folder(self):
+        """Из черновика и второй копии не ставится: хуки и ссылки ушли бы в папку, которую завтра сотрут."""
+        self.install("--quiet")
+        before = (self.settings.read_bytes(), {n: os.readlink(self.links / n) for n in os.listdir(self.links)})
+        copy = self.home / ".claude/knowledge-repo/drafts/shop/claude-start"
+        shutil.copytree(self.kb, copy)
+        self.addCleanup(shutil.rmtree, copy.parents[1])
+        r = self.run_tool("bash", copy / "tools/install.sh", "--quiet")
+        self.assertNotIn(r.returncode, (0, 3))
+        self.assertIn("ничего не менял", r.stderr)
+        link = self.home / "вторая-копия"  # ссылка на саму папку базы — та же папка
+        link.symlink_to(self.kb)
+        self.addCleanup(link.unlink)
+        self.assertEqual(self.run_tool("bash", link / "tools/install.sh", "--quiet").returncode, 0)
+        self.assertEqual((self.settings.read_bytes(), {n: os.readlink(self.links / n) for n in os.listdir(self.links)}), before)
 
     def test_unreadable_settings_are_not_touched(self):
         for bad in ('{"hooks": ', "[1, 2]", '{"hooks": {"Stop": "x"}}'):
@@ -415,9 +541,16 @@ class InstallTest(Home):
         foreign.symlink_to(self.home / "нет-такой-папки")
         own.mkdir()
         (own / "SKILL.md").write_text("своё")
+        mine, old = self.links / "spec-check", self.links / "daily-sync"  # своя ссылка с именем общего навыка и ссылка в прежнюю папку базы
+        mine.symlink_to(own)
+        old.symlink_to("/old/claude-start/knowledge/skills/daily-sync")
         r = self.install("--quiet")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("навык task-log", r.stderr)
+        self.assertEqual(r.returncode, 3)  # подсказки стоят, не подключены только эти два
+        self.assertEqual([line.split(" — ")[0] for line in r.stderr.splitlines()],
+                         ["навык spec-check: в ~/.claude/skills лежит своя ссылка с этим именем, общий не подключён",
+                          "навык task-log: в ~/.claude/skills лежит своя папка с этим именем, общий не подключён"])
+        self.assertEqual((os.readlink(mine), os.readlink(old)), (str(own), str(self.kb / "knowledge/skills/daily-sync")))
+        self.assertIn("stop || true", self.settings.read_text())
         self.assertEqual((own / "SKILL.md").read_text(), "своё")
         self.assertFalse(gone.is_symlink())
         self.assertTrue(foreign.is_symlink())
@@ -523,6 +656,54 @@ class KnowledgeTest(Home):
         finally:
             usage.write_text(before)
 
+    def test_usage_is_written_by_many_at_once(self):
+        """Уроки показывают несколько сессий разом: ни один показ не теряется, обрывков файла не остаётся."""
+        usage = self.kb / "knowledge/usage.json"
+        before = usage.read_text()
+        name = "nginx-stale-upstream-after-recreate"
+        usage.write_text(json.dumps({"zz": {"decisions": {"shop": {"answer": "accepted", "date": "2026-12-01"}}}, name: {"applied": 1}}))
+        env = {**os.environ, "HOME": str(self.home), "PYTHONDONTWRITEBYTECODE": "1"}
+        try:
+            running = [subprocess.Popen([sys.executable, str(self.kb / "tools/knowledge.py"), "hit", name, "--project", f"p{i}"], env=env,
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE) for i in range(12)]
+            self.assertEqual([p.communicate()[1] for p in running], [b""] * 12)
+            data = json.loads(usage.read_text())
+            self.assertEqual((data[name]["applied"], len(data[name]["projects"])), (13, 12))
+            self.assertEqual(data["zz"]["decisions"]["shop"]["answer"], "accepted")
+            self.assertEqual([f.name for f in usage.parent.glob("usage.json*")], ["usage.json"])
+        finally:
+            usage.write_text(before)
+
+    def test_broken_usage_is_not_overwritten(self):
+        """Файл счётчиков пуст или оборван: показ урока идёт дальше, а поверх никто не пишет — в нём ответы владельца."""
+        usage = self.kb / "knowledge/usage.json"
+        before = usage.read_text()
+        name = next((self.kb / "knowledge/improvements").glob("*.md")).stem
+        try:
+            for n, broken in enumerate(("", '{"a": ', "[1, 2]")):
+                with self.subTest(text=broken):
+                    usage.write_text(broken)
+                    for cmd in (("hit", "nginx-stale-upstream-after-recreate"), ("vote", name, "--project", "shop", "--answer", "accepted"), ("gc", "--done")):
+                        r = self.run_tool(sys.executable, self.kb / "tools/knowledge.py", *cmd)
+                        self.assertEqual((r.returncode, r.stdout), (1, ""))
+                        self.assertIn("поверх не пишу", r.stderr)
+                        self.assertNotIn("Traceback", r.stderr)
+                    out = self.hook("prompt", prompt="nginx отдаёт 502 и держит старый адрес контейнера", session_id=f"broken-{n}")
+                    self.assertIn("nginx-stale-upstream-after-recreate", out)
+                    self.kb_tool("gc")
+                    self.assertEqual(usage.read_text(), broken)
+        finally:
+            usage.write_text(before)
+
+    def test_project_without_a_name(self):
+        """Имени у проекта нет — зовём папкой, а не «None»."""
+        self.projects()
+        text = {"id": "p/pr-9/LESSONS.md#1", "path": "LESSONS.md", "kind": "lesson", "title": "Верблюд", "text": "Урок: не спешить.", "changed": "", "arch": ""}
+        (self.exchange / "projects/pr-9.json").write_text(json.dumps({"pid": "pr-9", "dir": "PycharmProjects/zoo", "texts": [text]}))
+        self.assertIn("## zoo — p/pr-9/LESSONS.md", self.kb_tool("titles"))
+        self.assertIn("Проект «zoo»", self.kb_tool("show", "p/pr-9/LESSONS.md#1"))
+        self.assertIn("«zoo»: Верблюд (урок)", self.kb_tool("find", "верблюд"))
+
     def test_new_sets_the_maturity(self):
         """Замечено в одном проекте — кандидат, в двух — зрелое: статус ставит программа, а не агент на глаз."""
         for name, seen, status in (("zz-one", "shop", "candidate"), ("zz-two", "shop, atelier", "mature")):
@@ -531,6 +712,17 @@ class KnowledgeTest(Home):
             self.addCleanup(unit.unlink)
             self.assertIn(f"создан knowledge/lessons/{name}.md", out)
             self.assertIn(f"\nstatus: {status}\n", unit.read_text())
+
+    def test_example_of_an_archived_text(self):
+        """Урок убрали в архив, а пример к нему остался: проверка примеров не краснеет, а называет его."""
+        cases, was = self.kb / "evals/cases.json", (self.kb / "evals/cases.json").read_text(encoding="utf-8")
+        try:
+            cases.write_text(json.dumps([*json.loads(was), {"unit": "zz-gone", "prompt": "такого урока больше нет"}], ensure_ascii=False), encoding="utf-8")
+            r = subprocess.run([sys.executable, str(self.kb / "tools/evals.py")], capture_output=True, text=True, env={**os.environ, "HOME": str(self.home)})
+            self.assertEqual(r.returncode, 0, r.stdout[-600:])
+            self.assertIn("пропущено примеров: 1 — этих текстов в базе больше нет: zz-gone", r.stdout)
+        finally:
+            cases.write_text(was, encoding="utf-8")
 
     def test_news(self):
         """Сверка: раз в день, новое — с прошлого раза и под стек проекта, отставшие копии навыков — по содержимому."""
