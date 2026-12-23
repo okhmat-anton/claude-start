@@ -1147,7 +1147,7 @@ class Exchange:
                 log(f"оглавление не собралось: {err.strip()[-300:]}")
         now = sorted(self.skills(self.here))
         if not self.first and ("tools/install.sh" in self.laid or now != self.st.get("skills")):
-            setup()
+            setup(self.st)
         self.st["skills"] = now
 
     # ── проекты ──
@@ -1308,14 +1308,16 @@ def safe(rel: str) -> bool:
     return bool(rel) and not rel.startswith("/") and all(p and p not in (".", "..", ".git", "__pycache__") for p in parts) and not re.search(r"[\0-\x1f\\:]", rel)
 
 
-def setup() -> str:
-    """Навыки и подсказки — установщиком базы. Молчит, когда получилось; ошибку вернёт словами."""
+def setup(st: dict):
+    """Навыки и подсказки — установщиком базы. → (код, слова). Код 3 — не поломка: стоит всё, кроме навыков, чьё имя здесь занято
+    своим. Об одном и том же говорит один раз."""
     code, _, err = run(["bash", os.path.join(KB, "tools", "install.sh"), "--quiet"], 60, cwd=KB)
-    if code:
-        log(f"установщик: {err.strip()[-300:]}")
-        tell(f"Общие навыки и подсказки не обновились: {(err.strip().splitlines() or ['без объяснения'])[-1][:200]}. Запусти сам: bash ~/.claude/knowledge-repo/claude-start/tools/install.sh")
-        return (err.strip().splitlines() or ["установщик не сработал"])[-1][:200]
-    return ""
+    said = err.strip()[-600:] or "без объяснения" if code else ""
+    if said and said != st.get("setup"):
+        log(f"установщик, код {code}: {said}")
+        tell(f"Подключены не все общие навыки:\n{said}" if code == 3 else f"Общие навыки и подсказки не обновились: {said.splitlines()[-1]}. Запусти сам: bash ~/.claude/knowledge-repo/claude-start/tools/install.sh")
+    st["setup"] = said
+    return code, said
 
 
 def exchange(wait: float, session: str = "", cwd: str = "", begin: bool = False) -> Exchange:
@@ -1380,7 +1382,7 @@ def since_last() -> float:
         return DAY
 
 
-def begin(session: str, cwd: str, wait: float = 3.0) -> str:
+def begin(session: str, cwd: str, wait: float = 2.4) -> str:
     """Начало сессии: обмен, ждём не дольше wait, дальше он идёт сам. → слова агенту."""
     try:
         if not connected():
@@ -1724,10 +1726,12 @@ def cmd_connect(args: list) -> int:
         for path in ex.clones:
             if not os.path.islink(path) and os.path.realpath(path) != KB:
                 print(second_copy(ex, path), flush=True)
+        code, said = setup(ex.st)
         ex.save()
-        bad = setup()
-        if bad:
-            raise Trouble(f"навыки и подсказки не поставились: {bad}")
+        if code not in (0, 3):
+            raise Trouble(f"навыки и подсказки не поставились: {said.splitlines()[-1]}")
+        if code:
+            print(f"Замечание: {said}")
         store("key.json", {"base": net.base, "key": net.key, "name": ans["name"], "fresh": True})
         ex.confirm = True
         try:
