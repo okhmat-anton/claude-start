@@ -756,26 +756,34 @@ def _place(t: Text, query: str, words: list, need: int) -> tuple[float, int, str
 
 def find(query: str, limit: int = 5) -> str:
     """Поиск по общей базе, всем проектам и памяти — без сети. Сперва тексты, где есть все слова; нет таких — слова как
-    начало других; нет и так — где есть хотя бы половина."""
+    начало других; нет и так — где есть хотя бы половина. Всё нашлось только в проекте — рядом похожее из общего: урок,
+    который собираются отправить в базу, всегда находит сам себя и закрыл бы собой повтор."""
     if not query_words(query):
         return "Нечего искать: назови два-три слова по теме."
-    texts, found, how = library(), [], ""
+    texts = library()
+
+    def look(words: list, part: int, among: list[Text]) -> list:
+        rows = [(t, *place) for t in among for place in (_place(t, query, words, -(-len(words) // part)),) if place]
+        rows.sort(key=lambda r: r[0].changed, reverse=True)
+        rows.sort(key=lambda r: (r[0].arch, not r[0].near, -r[1]))
+        return rows
+
     for loose, part, how in ((False, 1, ""), (True, 1, ""), (False, 2, " Все слова вместе нигде не стоят — вот где есть часть.")):
         words = query_words(query, loose)
-        found = [(t, *place) for t in texts for place in (_place(t, query, words, -(-len(words) // part)),) if place]
+        found = look(words, part, texts)
         if found:
             break
-    if not found:
+    else:
         return f"«{query}»: ничего нет ни в общей базе, ни в проектах, ни в памяти. Попробуй одно слово или другое название."
-    found.sort(key=lambda r: r[0].changed, reverse=True)
-    found.sort(key=lambda r: (r[0].arch, not r[0].near, -r[1]))
     groups = [(name, [r for r in found if r[0].group == g]) for g, name in enumerate(_GROUPS)]
     out = [f"«{query}»: " + ", ".join(f"{name.lower()} — {len(rows)}" for name, rows in groups) + "." + how]
+    if not groups[0][1] and part == 1 and len(words) > 2:
+        groups[0] = ("Общее — всех слов сразу нет, похожее", look(words, 2, [t for t in texts if t.group == 0])[:3])
     for name, rows in groups:
         out += ["", name] if rows else []
         for t, _, line, piece in rows[:limit]:
             out.append(f"- {t.whose}{t.title} ({t.kind}{', в архиве' if t.arch else ''})")
-            out += [f"  {piece}"] if piece else []
+            out += [f"  {piece}"] if piece and _lower(piece) != _lower(t.title) else []
             out.append(f"  {t.where}:{line}" if t.group == 0 else f"  целиком: python3 {_tilde(ROOT)}/tools/knowledge.py show '{t.where}'")
         if len(rows) > limit:
             out.append(f"  …и ещё {len(rows) - limit}: добавь --limit {len(rows)}")
@@ -834,6 +842,9 @@ def _project_config(root: Path) -> dict:
         return {}
 
 
+NEWS_SHOWN = 10  # уроки и улучшения приходят сами: в сверке — последние, остальные числом
+
+
 def news(root: Path) -> str:
     """Сверка проекта с базой раз в день: новое с прошлого раза под его стек, отставшие копии навыков, пора ли убираться.
     Отметка — .claude/last-sync.json проекта, той же формы, что у прежних проектных навыков сверки."""
@@ -850,15 +861,20 @@ def news(root: Path) -> str:
     out = []
     if known:
         fresh = [u for u in units if u.rel not in known and u.status != "archived" and _stack_ok(u, stack)]
-        out.append(f"Сверка с базой, прошлая — {last.get('date')}. " + (f"Новое под проект — {len(fresh)}:" if fresh else "Нового под проект нет."))
-        after = {"skill": "", "stack": " — проверь, нужен ли этот факт в CLAUDE.md или правилах", "lesson": " — придёт подсказкой сам",
-                 "improvement": " — предложит skill improve-sweep по слову владельца"}
-        for kind, name in (("skill", "навык"), ("stack", "заметка по стеку"), ("improvement", "улучшение"), ("lesson", "урок")):
-            for u in (u for u in fresh if u.kind == kind):
-                way = (" — общий, уже работает" if u.scope == "global" else " — можно скопировать в .claude/skills") if kind == "skill" else after[kind]
-                out.append(f"- {name} {u.name}: {u.index_line}{way}")
+        out.append(f"Сверка с базой, прошлая — {last.get('date')}. " + (f"Новое под проект — {len(fresh)}." if fresh else "Нового под проект нет."))
+        heads = {"skill": "Навыки", "stack": "Заметки по стеку — проверь, нужен ли такой факт в CLAUDE.md или правилах проекта",
+                 "improvement": "Улучшения — предложит skill improve-sweep по слову владельца", "lesson": "Уроки — придут подсказками сами"}
+        for kind, head in heads.items():
+            rows = sorted((u for u in fresh if u.kind == kind), key=lambda u: u.created, reverse=True)
+            shown = rows[:NEWS_SHOWN] if kind in LIFECYCLE else rows
+            out += [f"{head}{f'; последние {len(shown)} из {len(rows)}' if len(shown) < len(rows) else ''}:"] if rows else []
+            for u in shown:
+                way = "" if kind != "skill" else " — общий, уже работает" if u.scope == "global" else " — можно скопировать в .claude/skills"
+                out.append(f"- {u.name}: {u.index_line}{way}")
     else:
         out.append("Первая сверка проекта с базой: запомнил, что в ней сейчас, — новое покажу в следующий раз.")
+    if not stack:
+        out.append('Стек проекта не записан, поэтому и новое, и подсказки приходят без разбора. Впиши его сам в .claude/knowledge.json: "stack": ["python", …] — значения в knowledge/FORMAT.md базы.')
     prints = {u.name: _skill_print(u.path.parent) for u in units if u.kind == "skill" and u.scope != "global"}
     seen = last.get("skills") if isinstance(last.get("skills"), dict) else {}
     behind = []

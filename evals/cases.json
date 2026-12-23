@@ -1081,10 +1081,6 @@
     "project": ""
   },
   {
-    "cwd": "<repo>",
-    "project": "claude-start"
-  },
-  {
     "unit": "untracked-build-artifacts",
     "kinds": [
       "improvements"

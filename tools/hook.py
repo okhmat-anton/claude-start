@@ -376,7 +376,7 @@ BROKEN = (
 )
 DRAFT_FIRST = (
     "{rel} — программа базы, правь в черновике: sync.py draft. Команда python3 {base}/tools/sync.py draft напечатает папку "
-    "черновика; поправь и проверь там, потом python3 {base}/tools/sync.py offer --gives \"что изменится\" --why \"зачем\" "
+    "черновика; поправь и проверь там (make test), потом python3 {base}/tools/sync.py offer --gives \"что изменится\" --why \"зачем\" "
     "--checked \"чем проверено\". Правку прямо в папке базы обмен вернёт к принятой."
 )
 NO_GIT = (
@@ -820,10 +820,10 @@ def on_session_start(inp: dict) -> None:
             notes.append(f"Поправок владельца, не разобранных в retro: {len(lines)} (см. .claude/corrections.log). Retro превращает их в уроки и очищает файл.")
     lessons = root / "LESSONS.md"
     if lessons.exists():
-        txt = lessons.read_text(encoding="utf-8", errors="ignore")
-        unsent = len(re.findall(r"Повторений:\**\s*1\b", txt))
+        rows = re.split(r"^#{2,4} ", lessons.read_text(encoding="utf-8", errors="ignore"), flags=re.M)
+        unsent = sum(1 for r in rows if re.search(r"Повторений:\**\s*1\b|В базе:\W*нет", r) and not re.search(r"В базе:\W*(?:candidate|mature)", r))
         if unsent >= 8:
-            notes.append(f"В LESSONS.md {unsent} незрелых уроков. Зрелость считается по проектам, а не по повторам внутри одного: отправь их кандидатами в базу знаний (skill knowledge-sync).")
+            notes.append(f"В LESSONS.md {unsent} уроков без пометки «В базе: candidate» — подсказками в других проектах они не приходят. После задачи отправь их: skill knowledge-sync.")
     if project and (root / ".claude" / "knowledge.json").exists():  # база подключена — напомнить про улучшения, не решённые здесь
         pending = len(kb.improvements(project=project, stack=stack))
         if pending:

@@ -126,6 +126,9 @@ class HookTest(Home):
         states = {"подключён": (STUB, True), "нет ключа": (STUB, False), "сломан": ("def (", True), "сломан без ключа": ("import no_such", False),
                   "чужой модуль": ("x = 1", True), "нет модуля": (None, True), "ни модуля, ни ключа": (None, False),
                   "падает": (FAILING, True), "выходит": ("raise SystemExit(2)", True)}
+        real = ROOT / "tools" / "sync.py"  # настоящая программа обмена: пустой ключ — до сети дело не доходит
+        if real.exists():
+            states.update({"настоящий": (real.read_text(), True), "настоящий без ключа": (real.read_text(), False)})
         for state, (module, key) in states.items():
             self.connect(module, key)
             for event, inp in events.items():
@@ -139,6 +142,14 @@ class HookTest(Home):
                         self.assertEqual(out, "")
             self.tearDown()
 
+    def test_what_is_a_project(self):
+        """Проект — папка со своим .claude или корень git; просто папка — нет. Сама база может лежать и без git."""
+        sys.path.insert(0, str(ROOT / "tools"))
+        import hook
+        for name, mark in (("bare", ".git"), ("nothing", "src")):
+            (self.home / "PycharmProjects" / name / mark).mkdir(parents=True)
+        self.assertEqual([hook.project_of(str(self.shop.parent / n))[1] for n in ("shop", "bare", "nothing")], ["shop", "bare", ""])
+
     def test_session_start(self):
         """Начало сессии: обмен ждём не дольше трёх секунд, слова обмена — первыми."""
         self.connect()
@@ -147,6 +158,16 @@ class HookTest(Home):
         self.assertEqual(self.calls("begin"), [["begin", "s1", str(self.shop), 3.0]])
         self.assertTrue(out.startswith("Владелец поправил урок"), out)
         self.assertNotIn("подключите компьютер", out)
+
+    def test_unsent_lessons(self):
+        """Отправил урок и отметил его в журнале — напоминание уходит; старый журнал и новый считаются одинаково."""
+        journal = self.shop / "LESSONS.md"
+        self.addCleanup(journal.unlink)
+        for mark, told in (("- Повторений: 1", True), ("- Повторений: 1\n- В базе: candidate", False), ("Дата: 2026-12-01 · В базе: нет", True),
+                           ("Дата: 2026-12-01 · В базе: mature", False)):
+            with self.subTest(mark=mark):
+                journal.write_text("# LESSONS\n\n## Уроки\n" + "".join(f"### Урок {i}\n{mark}\n" for i in range(8)))
+                self.assertEqual("В LESSONS.md 8 уроков без пометки" in self.hook("session-start"), told)
 
     def test_not_connected_says_once_a_day(self):
         self.connect(key=False)
@@ -390,6 +411,7 @@ class KnowledgeTest(Home):
             text("memory/yarn.md", "memory", "Владелец любит пряжу", "Верблюжья — любимая.")]}, ensure_ascii=False))
         (folder / "pr-2.json").write_text(json.dumps({"pid": "pr-2", "name": "Ателье", "dir": "PycharmProjects/atelier", "texts": [
             {**text("DECISIONS.md#3", "decision", "Пряжу берём верблюжью", "Потому что тёплая."), "id": "p/pr-2/DECISIONS.md#3"},
+            {**text("DECISIONS.md#4", "decision", "Nginx и мотки", "Старый адрес контейнера."), "id": "p/pr-2/DECISIONS.md#4"},
             {**text("LESSONS.md#9", "lesson", "Стирка пряжи", "Верблюжью — только руками."), "id": "p/pr-2/LESSONS.md#9"}]}, ensure_ascii=False))
         (folder / "pr-3.json").write_text("{битый")
         (folder / "pr-4.json").write_text('{"pid": "pr-4"}')
@@ -411,6 +433,15 @@ class KnowledgeTest(Home):
         self.assertIn("knowledge.py show 'p/pr-2/DECISIONS.md#3'", out)
         self.assertIn("Потому что тёплая.", self.kb_tool("show", "p/pr-2/DECISIONS.md#3"))
         self.assertIn("…и ещё 3: добавь --limit 4", self.kb_tool("find", "верблюжья пряжа", "--limit", "1"))
+
+    def test_find_shows_what_is_alike_in_the_base(self):
+        """Все слова — только в проекте: урок перед отправкой находит сам себя, а повтор в базе не должен за ним спрятаться."""
+        self.projects()
+        out = self.kb_tool("find", "nginx адрес мотки")
+        self.assertIn("общее — 0, проекты — 1", out)
+        self.assertRegex(out, r"Общее — всех слов сразу нет, похожее\n(.*\n)*.*nginx-stale-upstream-after-recreate\.md:\d+")
+        self.assertLess(out.index("похожее"), out.index("«Ателье»: Nginx и мотки (решение)"))
+        self.assertNotIn("похожее", self.kb_tool("find", "верблюжья пряжа"))  # из двух слов одно найдётся где угодно
 
     def test_find_in_the_base(self):
         out = self.kb_tool("find", "nginx старый адрес")
@@ -472,17 +503,26 @@ class KnowledgeTest(Home):
             yesterday()
             self.assertIn("прошлая — 2026-01-01. Нового под проект нет.", self.kb_tool("news"))
             yesterday()
-            head = "---\nname: zz-new\ndescription: Проба\nstack: [{}]\nstatus: candidate\n---\n# Проба\n"
+            head = "---\nname: zz-new\ndescription: Проба\nstack: [{}]\ncreated: 2099-01-01\nstatus: candidate\n---\n# Проба\n"
             lesson.write_text(head.format("python"))
             (self.kb / "knowledge/lessons/zz-other.md").write_text(head.format("flutter").replace("zz-new", "zz-other"))
             with (self.kb / "knowledge/skills/standard-stack/SKILL.md").open("a") as fh:
                 fh.write("новая строка\n")
             out = self.kb_tool("news")
-            self.assertIn("Новое под проект — 1:\n- урок zz-new: Проба — придёт подсказкой сам", out)
+            self.assertIn("Новое под проект — 1.\nУроки — придут подсказками сами:\n- zz-new: Проба\n", out)
+            self.assertNotIn("Стек проекта не записан", out)
             self.assertIn("Копии навыков в проекте не такие, как в базе:\n- standard-stack: SKILL.md", out)
             yesterday()
             self.kb_tool("index")
             self.assertNotIn("standard-stack", self.kb_tool("news"))  # об отставшей копии — один раз, пока база не изменится снова
+            # проект давно не сверялся и стека не назвал: ответ обязан уместиться в один вывод команды
+            memo.write_text(json.dumps({"date": "2026-01-01", "index_snapshot": "- [skills/task-tier/SKILL.md] — старое"}))
+            (self.shop / ".claude/knowledge.json").write_text("{}")
+            out = self.kb_tool("news")
+            self.assertRegex(out, r"Уроки — придут подсказками сами; последние 10 из \d{3}:\n- zz-")
+            self.assertIn("Стек проекта не записан", out)
+            self.assertIn("- start: ", out)
+            self.assertLess(len(out), 9000)
         finally:
             for p in (memo, lesson, self.kb / "knowledge/lessons/zz-other.md", self.shop / ".claude/knowledge.json"):
                 p.unlink(missing_ok=True)

@@ -11,7 +11,7 @@
 Кейс с ключом "kinds" (например ["improvements"]) ищет в этих разделах базы — так проверяются триггеры улучшений,
 по которым simplify-review и improve-sweep подбирают их под задачу.
 Кейс с ключом "cwd" проверяет, какую папку хук считает проектом (hook.project_of): "project" — ожидаемое имя,
-"" — не проект (временная папка, рабочая копия в scratchpad); "<repo>" в cwd — корень этого репозитория.
+"" — не проект (временная папка, рабочая копия в scratchpad); настоящий проект — в tools_test.py.
 Кейс с ключом "below" проверяет шкалу нейронок (hook.model_below): "model" слабее минимума проекта "min" — true,
 не слабее — false, минимума нет или нейронка неизвестна — null.
 Кейс с ключом "understood" проверяет, понял ли хук запись минимума "min" (hook.min_model_understood): семейство из
@@ -130,7 +130,7 @@ def offline(cases: list[dict]) -> int:
             print(f"{'ok  ' if ok else 'FAIL'} resolve={str(exp.get('tier')):<8} got={str(tier):<8} src={str(source):<8} «{c.get('prompt', '')[:50]}»")
             continue
         if "cwd" in c:
-            got = hook.project_of(c["cwd"].replace("<repo>", str(kb.ROOT)))[1]
+            got = hook.project_of(c["cwd"])[1]
             ok = got == c["project"]
             failed += not ok
             print(f"{'ok  ' if ok else 'FAIL'} project={c['project']!r:<16} got={got!r:<16} «{c['cwd'][:50]}»")
