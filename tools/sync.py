@@ -713,8 +713,13 @@ class Exchange:
         return True
 
     def aside(self, rel: str, data: bytes) -> str:
-        """Свой вариант, которому в базе места не нашлось, — рядом, чтобы не пропал."""
-        path = os.path.join(EX, "aside", time.strftime("%Y-%m-%d"), f"{time.strftime('%H%M%S')}-{rel.replace('/', '__')}")
+        """Свой вариант, которому в базе места не нашлось, — рядом, чтобы не пропал. Лежит два месяца."""
+        import shutil
+        box, old = os.path.join(EX, "aside"), time.strftime("%Y-%m-%d", time.localtime(time.time() - 60 * DAY))
+        for day in os.listdir(box) if os.path.isdir(box) else []:
+            if day < old:
+                shutil.rmtree(os.path.join(box, day), ignore_errors=True)
+        path = os.path.join(box, time.strftime("%Y-%m-%d"), f"{time.strftime('%H%M%S')}{time.time_ns() // 10**6 % 1000:03d}-{rel.replace('/', '__')}")
         put(path, data, 0o600)
         return path.replace(HOME, "~", 1)
 
@@ -826,17 +831,17 @@ class Exchange:
             if data is UNREAD:
                 bad[rel] = "файл не читается"
                 continue
-            changed, added = self.st["at"].get(rel) or born.get(rel) or [None, None]
+            changed, added, *was = self.st["at"].get(rel) or born.get(rel) or [None, None]
             if data != self.mirror.get(rel):
                 changed = None                 # правили уже после того, как получили с GitHub
-            rows.append({"path": rel, "text": as_text(data), "added": added or iso(self.mtime(rel)), "changed": changed or iso(self.mtime(rel))})
+            rows.append({"path": rel, "text": as_text(data), "added": added or iso(self.mtime(rel)), "changed": changed or iso(self.mtime(rel)), "was": was and was[0]})
         parts = list(chunks(rows))
         for i, part in enumerate(parts):
             ans = self.net.ask("push", {"start": True, "done": i == len(parts) - 1, "files": part})
             for f, r in zip(part, ans["results"]):
                 if r.get("ok") and r.get("h") == sha(f["text"].encode()):
                     self.mirrored(f["path"], f["text"].encode())
-                    self.st["at"][f["path"]] = [f["changed"], f["added"]]
+                    self.st["at"][f["path"]] = [f["changed"], f["added"], f["was"]]
                 else:
                     bad[f["path"]] = r.get("error") or "в планировщике оказался другой текст"
         for rel in [r for r in self.mirror if r not in files]:
@@ -850,16 +855,22 @@ class Exchange:
     def give_back(self, files: dict) -> None:
         """Планировщик откатился к старой копии: возвращаем версии, которые он сам нам отдал. Программу владелец примет заново,
         а до его решения здесь работает она же (ahead), а не вчерашняя."""
-        rows = []
+        rows, split = [], []
         for rel, data in self.mirror.items():
             if rel not in SERVICE and (files.get(rel) or [""])[0] != sha(data):
-                rows.append({"path": rel, "text": as_text(data), "changed": (self.st["at"].get(rel) or [iso(time.time())])[0]})
+                changed, _, was = [*(self.st["at"].get(rel) or [iso(time.time()), ""]), None][:3]
+                rows.append({"path": rel, "text": as_text(data), "changed": changed, "was": was})
         for part in chunks(rows):
             for r in self.net.ask("push", {"lost": True, "files": part})["results"]:
+                rel = r["path"]
                 if not r.get("ok"):
-                    log(f"не вернулось {r.get('path')}: {r.get('error')}")
+                    log(f"не вернулось {rel}: {r.get('error')}")
                 elif r.get("waits"):
-                    self.st["ahead"][r["path"]] = {"h": (files.get(r["path"]) or [""])[0], "offer": r["offer"]}
+                    self.st["ahead"][rel] = {"h": (files.get(rel) or [""])[0], "offer": r["offer"]}
+                if r.get("split") or not r.get("ok"):
+                    split.append(f"- {rel}: {self.aside(rel, self.mirror[rel])}")
+        if split:
+            tell("Планировщик терял данные и вернулся к старой копии. Всё, что здесь было новее, отдано ему обратно, а эти тексты за это время разошлись — в базе остался другой вариант, здешний отложен:\n" + "\n".join(split) + f"\nСверь их с папкой базы и перенеси недостающее: {ME} why \"зачем\" <файл>.")
         log(f"планировщик откатился, вернул версий: {len(rows)}")
 
     # ── своё ──
@@ -960,7 +971,7 @@ class Exchange:
             return self.mirrored(rel, None)
         text = r["text"].encode() if "text" in r else data
         if r.get("h") == sha(text):
-            self.st["at"][rel] = [r.get("changed"), (self.st["at"].get(rel) or [None, r.get("changed")])[1]]
+            self.st["at"][rel] = [r.get("changed"), (self.st["at"].get(rel) or [None, r.get("changed")])[1], r.get("was")]
             if not self.lay(rel, text, data):  # файл снова тронули: его правят от того, что мы отдали
                 self.mirrored(rel, data)
         if code == "conflict":
@@ -983,8 +994,7 @@ class Exchange:
         self.st["clash"][rel] = n
         for c in r.get("conflicts") or []:
             rows.append(f"В базе и в файле сейчас:\n{quote(c['now'])}\nТвой вариант:\n{quote(c['mine'])}")
-        kept = f"\nТвой текст целиком: {self.aside(rel, data)}." if sum(len(c["mine"]) for c in r.get("conflicts") or []) > 30 else ""
-        tell(f"Спор за строку №{n} — {rel}: пока ты правил, её поменял другой. Остальное из твоей правки вошло.\n" + "\n".join(rows) + f"{kept}\nСведи их: поправь файл так, чтобы учесть оба, и отдай {ME} why \"зачем\" {rel}. Верно то, что уже в базе, — {ME} done {n}.", session)
+        tell(f"Спор за строку №{n} — {rel}: пока ты правил, её поменял другой. Остальное из твоей правки вошло.\n" + "\n".join(rows) + f"\nТвой текст целиком: {self.aside(rel, data)}\nСведи их: поправь файл так, чтобы учесть оба, и отдай {ME} why \"зачем\" {rel}. Верно то, что уже в базе, — {ME} done {n}.", session)
 
     def number(self, **task) -> int:
         n = self.st["n"] = self.st.get("n", 0) + 1
@@ -1009,15 +1019,15 @@ class Exchange:
             return log("в списке планировщика нет главного протокола — ничего не трогаю")
         want, at = [], self.st["at"]
         ahead = self.st["ahead"] = {rel: a for rel, a in self.st["ahead"].items() if a["h"] == (files.get(rel) or [""])[0] and a["offer"] in waits}
-        for rel, (h, changed, added) in files.items():
+        for rel, (h, *when) in files.items():
             if rel in self.sent or rel in ahead or not safe(rel):
                 continue
             mine, have = self.mirror.get(rel), self.here.get(rel)
             if mine is not None and sha(mine) == h:
-                at[rel] = [changed, added]
+                at[rel] = when
             elif isinstance(have, bytes) and sha(have) == h:
                 self.mirrored(rel, have)       # уже лежит: прошлый обмен оборвался на полпути
-                at[rel] = [changed, added]
+                at[rel] = when
             elif have == mine:                 # своей правки здесь нет
                 want.append(rel)
             elif mine is None and is_program(rel):      # папка не из этой базы: действует программа, принятая владельцем
