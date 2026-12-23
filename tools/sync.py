@@ -40,7 +40,8 @@ EVERY = 600         # работает дольше 10 минут после п�
 RIPE = 600          # правка без пояснения уходит, когда файл 10 минут никто не трогал
 SILENT = 7200       # сессия молчит два часа — её записки получает другая
 DAY = 86400
-PART = 3_500_000    # байт текста в одной отправке: сервер принимает до 5 МБ
+PART = 3_500_000    # байт в одной отправке: сервер принимает до 5 МБ
+LIMIT = 1024 * 1024 # байт: файл больше база не берёт
 
 MAIN = "project_start.md"
 USAGE, INDEX = "knowledge/usage.json", "knowledge/INDEX.md"
@@ -67,11 +68,24 @@ def sha(data: bytes) -> str:
 
 
 def as_text(data: bytes) -> str:
-    """Байты → текст. Не текст — нулевой знак: по нему базе видно, что файл она не возьмёт, и отказ виден на странице."""
+    """Байты → текст. Не текст — нулевой знак: по нему базе видно, что файл она не возьмёт, и отказ виден на странице. Файл из
+    управляющих знаков (нули после сбоя диска) — тоже: в отправке они занимают вшестеро больше места."""
     try:
-        return data.decode("utf-8")
+        text = data.decode("utf-8")
     except UnicodeDecodeError:
         return "\0"
+    return "\0" if "\0" in text or weight(text) > 2 * LIMIT + 2 else text
+
+
+def weight(row) -> int:
+    """Сколько байт это займёт в отправке."""
+    return len(json.dumps(row, ensure_ascii=False).encode())
+
+
+def pack(data, size: int = 0) -> dict:
+    """Текст для отправки (None — файла нет). Больше предела — только размер: откажут этому файлу, а не всей отправке."""
+    size = max(size, len(data or b""))
+    return {"text": "\0", "size": size} if size > LIMIT else {"text": None if data is None else as_text(data)}
 
 
 def iso(t: float) -> str:
@@ -329,8 +343,11 @@ def check(files: dict, changed) -> dict:
         if bad or not any(re.match(r"tools/.*\.py$", rel) for rel in changed) or "tools/hook.py" not in files:
             return bad
         for rel, data in files.items():
-            if isinstance(data, bytes):
-                put(os.path.join(kb, rel), data)
+            try:
+                if isinstance(data, bytes):
+                    put(os.path.join(kb, rel), data)
+            except OSError as ex:
+                return {rel: f"не ложится на место: {ex.strerror}"}
         os.makedirs(os.path.join(work, ".claude"))
         inp = {"session_id": "trial", "cwd": work, "prompt": "поправь кнопку на странице входа", "source": "startup", "tool_name": "Bash", "tool_input": {"command": "ls"}}
         ask = {**inp, "tool_name": "AskUserQuestion", "tool_input": {"questions": [{"question": "Какой сложности задача?", "header": "Сложность"}]}, "tool_response": {"answers": {"Какой сложности задача?": "Простая"}}}
@@ -377,6 +394,16 @@ def draft(name: str, accepted: dict):
 
 def lay(path: str, data: bytes) -> None:
     put(path, data, 0o755 if data.startswith(b"#!") else 0o644)
+
+
+def prune(folder: str) -> None:
+    """Опустевшие папки базы — вслед за последним файлом."""
+    try:
+        while folder != KB:
+            os.rmdir(folder)
+            folder = os.path.dirname(folder)
+    except OSError:                            # не пустая
+        pass
 
 
 # --------------------------------------------------------------------------- счётчики
@@ -690,31 +717,36 @@ class Exchange:
 
     def mirrored(self, rel: str, data) -> None:
         path = os.path.join(MIRROR, rel)
-        if data is None:
-            self.mirror.pop(rel, None)
-            self.st["at"].pop(rel, None)
-            if os.path.exists(path):
-                os.remove(path)
-        elif self.mirror.get(rel) != data:
-            put(path, data, 0o600)
-            self.mirror[rel] = data
+        try:
+            if data is None:
+                if os.path.exists(path):
+                    os.remove(path)
+                self.mirror.pop(rel, None)
+                self.st["at"].pop(rel, None)
+            elif self.mirror.get(rel) != data:
+                put(path, data, 0o600)
+                self.mirror[rel] = data
+        except OSError as err:
+            log(f"не записалось {rel}: {err}")
 
     def lay(self, rel: str, data, seen) -> bool:
-        """Положить в папку базы (None — убрать) и в mirror. Файл с начала обмена тронули (seen — каким мы его видели) — не трогаем."""
+        """Положить в папку базы (None — убрать) и в mirror. Файл с начала обмена тронули (seen — каким мы его видели) — не трогаем.
+        Не ложится — запись в журнал: из-за одного файла остальные не ждут."""
         path = os.path.join(KB, rel)
-        if slurp(path) != seen:
+        try:
+            if slurp(path) != seen:
+                return False
+            if data is None and seen is not None:
+                os.remove(path)
+                prune(os.path.dirname(path))
+            elif data is not None and data != seen:
+                lay(path, data)
+        except OSError as err:
+            log(f"не легло {rel}: {err}")
             return False
         if data is None:
-            if seen is not None:
-                os.remove(path)
-                folder = os.path.dirname(path)
-                while folder != KB and not os.listdir(folder):
-                    os.rmdir(folder)
-                    folder = os.path.dirname(folder)
             self.here.pop(rel, None)
         else:
-            if data != seen:
-                lay(path, data)
             self.here[rel] = data
         self.laid.add(rel)
         self.mirrored(rel, data)
@@ -842,7 +874,7 @@ class Exchange:
             changed, added, *was = self.st["at"].get(rel) or born.get(rel) or [None, None]
             if data != self.mirror.get(rel):
                 changed = None                 # правили уже после того, как получили с GitHub
-            rows.append({"path": rel, "text": as_text(data), "added": added or iso(self.mtime(rel)), "changed": changed or iso(self.mtime(rel)), "was": was and was[0]})
+            rows.append({"path": rel, **pack(data), "added": added or iso(self.mtime(rel)), "changed": changed or iso(self.mtime(rel)), "was": was and was[0]})
         parts = list(chunks(rows))
         for i, part in enumerate(parts):
             ans = self.net.ask("push", {"start": True, "done": i == len(parts) - 1, "files": part})
@@ -867,7 +899,7 @@ class Exchange:
         for rel, data in self.mirror.items():
             if rel not in SERVICE and (files.get(rel) or [""])[0] != sha(data):
                 changed, _, was = [*(self.st["at"].get(rel) or [iso(time.time()), ""]), None][:3]
-                rows.append({"path": rel, "text": as_text(data), "changed": changed, "was": was})
+                rows.append({"path": rel, **pack(data), "changed": changed, "was": was})
         for part in chunks(rows):
             for r in self.net.ask("push", {"lost": True, "files": part})["results"]:
                 rel = r["path"]
@@ -944,7 +976,7 @@ class Exchange:
         rows, again = [], []
         for rel in rels:
             data, base = own[rel], self.mirror.get(rel)
-            rows.append({"path": rel, "text": None if data is None else as_text(data), **({"base": sha(base), **({"baseText": as_text(base)} if texts else {})} if base is not None else {})})
+            rows.append({"path": rel, **pack(data), **({"base": sha(base), **({"baseText": as_text(base)} if texts else {})} if base is not None else {})})
         for part in chunks(rows):
             ans = self.net.ask("push", {"files": part, "why": why, "project": {"name": project_at(cwd).get("name", "") if cwd else ""}})
             self.st["seen"] = ans.get("seen") or self.st.get("seen")
@@ -1149,14 +1181,14 @@ class Exchange:
                 stat = [s.st_mtime_ns, s.st_size]
                 if path in sent and sent[path][:2] == stat and not again:
                     continue
-                data = slurp(ab)
+                data = (slurp(ab) or b"") if s.st_size <= LIMIT else b""
             except OSError:
                 continue
-            h = sha(data or b"")
+            h = sha(data) if s.st_size <= LIMIT else f"больше предела: {s.st_size}"
             if path in sent and sent[path][2] == h and not again:
                 sent[path][:2] = stat
                 continue
-            rows.append((path, data or b"", [*stat, h]))
+            rows.append((path, data, [*stat, h]))
         gone = [path for path in sent if path not in now_] if now_ else []
         if not rows and not gone:
             return
@@ -1165,7 +1197,7 @@ class Exchange:
         for path, data, mark in rows:
             s, blob = old.get(path, {}), hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()[:12]
             changed = s["changed"] if s.get("blob") == blob else iso(mark[0] / 1e9)
-            files.append({"path": path, "text": as_text(data), "changed": changed, "added": s.get("added") or born(now_[path], changed), "past": [b for b in s.get("past", []) if b != blob][:60]})
+            files.append({"path": path, **pack(data, mark[1]), "changed": changed, "added": s.get("added") or born(now_[path], changed), "past": [b for b in s.get("past", []) if b != blob][:60]})
         marks, start = {path: mark for path, _, mark in rows}, not p.get("pid")
         who = {"dir": p["dir"].replace(HOME, "~", 1), "repo": p["repo"], "sub": p["sub"], "name": p["name"], **({"all": True} if p.get("all") else {})}
         parts = list(chunks(files)) or [[]]
@@ -1260,7 +1292,7 @@ def chunks(rows: list):
     """Порциями, которые пройдут одной отправкой."""
     part, size = [], 0
     for row in rows:
-        n = sum(len(row.get(k) or "") for k in ("text", "baseText")) * 2 + 400      # русская буква — два байта
+        n = weight(row) + 2
         if part and (size + n > PART or len(part) >= 400):
             yield part
             part, size = [], 0
@@ -1480,7 +1512,7 @@ def cmd_offer(args: list) -> int:
             raise Trouble("не запускается: " + "; ".join(f"{rel} — {e}" for rel, e in bad.items()))
         rows = []
         for rel, data in changed.items():
-            rows.append({"path": rel, "text": None if data is None else as_text(data), **({"base": base[rel]} if rel in base else {})})
+            rows.append({"path": rel, **pack(data), **({"base": base[rel]} if rel in base else {})})
         ans = ex.net.ask("push", {"files": rows, **said, "project": {"name": project_at(os.getcwd()).get("name", "")}})
         waits, fail = [], 0
         for row, r in zip(rows, ans["results"]):
@@ -1636,7 +1668,7 @@ def second_copy(ex: Exchange, path: str) -> str:
         return f"{path}: вторая копия базы, но откуда она, не видно — оставил как есть."
     own = {rel: d for rel, d in here.items() if rel not in SERVICE and isinstance(d, bytes) and d != base.get(rel) and d != ex.here.get(rel)}
     texts = [rel for rel in own if not is_program(rel)]
-    rows = [{"path": rel, "text": as_text(own[rel]), **({"base": sha(base[rel]), "baseText": as_text(base[rel])} if rel in base else {})} for rel in texts]
+    rows = [{"path": rel, **pack(own[rel]), **({"base": sha(base[rel]), "baseText": as_text(base[rel])} if rel in base else {})} for rel in texts]
     bad = []
     for part in chunks(rows):
         ans = ex.net.ask("push", {"files": part, "why": f"Было во второй копии базы ({os.path.basename(path)}) и никуда не ушло"})
