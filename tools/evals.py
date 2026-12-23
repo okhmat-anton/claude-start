@@ -96,7 +96,7 @@ def ask_says(g: dict) -> str:
 
 
 def offline(cases: list[dict]) -> int:
-    failed = 0
+    failed, gone, known = 0, [], {u.name for u in kb.load_units()}
     for c in cases:
         if "below" in c:
             got = hook.model_below(c.get("model", ""), c.get("min", ""))
@@ -141,6 +141,9 @@ def offline(cases: list[dict]) -> int:
             failed += not ok
             print(f"{'ok  ' if ok else 'FAIL'} tier={str(c['tier']):<8} got={str(got):<8} «{c.get('prompt', '')[:60]}»")
             continue
+        if c["unit"] not in known:  # текст убрали в архив, а пример остался: чинить нечего
+            gone.append(c["unit"])
+            continue
         res = kb.match(prompt=c.get("prompt", ""), command=c.get("command", ""), files=c.get("files", []),
                        stack=c.get("stack"), limit=3, threshold=3 if c.get("prompt") else 4,
                        use_keywords=bool(c.get("prompt")), kinds=tuple(c.get("kinds") or ("lessons", "stacks")))
@@ -148,7 +151,9 @@ def offline(cases: list[dict]) -> int:
         ok = c["unit"] in names
         failed += not ok
         print(f"{'ok  ' if ok else 'FAIL'} {c['unit']:<40} top3={names}")
-    print(f"\nофлайн: {len(cases) - failed}/{len(cases)} кейсов прошли")
+    if gone:
+        print(f"пропущено примеров: {len(gone)} — этих текстов в базе больше нет: {', '.join(sorted(set(gone)))}")
+    print(f"\nофлайн: {len(cases) - len(gone) - failed}/{len(cases) - len(gone)} кейсов прошли")
     return 1 if failed else 0
 
 

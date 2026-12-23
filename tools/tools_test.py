@@ -532,6 +532,17 @@ class KnowledgeTest(Home):
             self.assertIn(f"создан knowledge/lessons/{name}.md", out)
             self.assertIn(f"\nstatus: {status}\n", unit.read_text())
 
+    def test_example_of_an_archived_text(self):
+        """Урок убрали в архив, а пример к нему остался: проверка примеров не краснеет, а называет его."""
+        cases, was = self.kb / "evals/cases.json", (self.kb / "evals/cases.json").read_text(encoding="utf-8")
+        try:
+            cases.write_text(json.dumps([*json.loads(was), {"unit": "zz-gone", "prompt": "такого урока больше нет"}], ensure_ascii=False), encoding="utf-8")
+            r = subprocess.run([sys.executable, str(self.kb / "tools/evals.py")], capture_output=True, text=True, env={**os.environ, "HOME": str(self.home)})
+            self.assertEqual(r.returncode, 0, r.stdout[-600:])
+            self.assertIn("пропущено примеров: 1 — этих текстов в базе больше нет: zz-gone", r.stdout)
+        finally:
+            cases.write_text(was, encoding="utf-8")
+
     def test_news(self):
         """Сверка: раз в день, новое — с прошлого раза и под стек проекта, отставшие копии навыков — по содержимому."""
         memo = self.shop / ".claude/last-sync.json"
