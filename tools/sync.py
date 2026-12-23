@@ -448,15 +448,17 @@ def is_base(path: str) -> bool:
 
 
 def top_of(path: str) -> str:
-    """Корень git, в котором лежит папка; у рабочей копии (worktree) — место в самом репозитории. Нет git — пусто."""
+    """Корень git, в котором лежит папка; у рабочей копии (worktree) — место в самом репозитории, а у копии базы — папка базы.
+    Нет git — пусто."""
     at = path
     while True:
         mark = os.path.join(at, ".git")
         if os.path.isdir(mark):
             return at
         if os.path.isfile(mark):
-            m = re.search(r"^gitdir:\s*(.+?)/\.git/worktrees/", (slurp(mark) or b"").decode("utf-8", "replace"), re.M)
-            return os.path.realpath(m.group(1)) if m else at
+            m = re.search(r"^gitdir:\s*(.+)/worktrees/", (slurp(mark) or b"").decode("utf-8", "replace"), re.M)
+            home = os.path.realpath(os.path.join(at, m.group(1))) if m else ""
+            return KB if inside(home, os.path.realpath(REPO)) else os.path.dirname(home) if os.path.basename(home) == ".git" else at
         up = os.path.dirname(at)
         if up == at or at == HOME:
             return ""
@@ -624,11 +626,14 @@ def ages(root: str) -> dict:
 
 
 def tree(root: str) -> dict:
-    """База, какой её в последний раз получили с GitHub: {путь: байты}. Нет git или такой ветки — пусто."""
+    """База с GitHub, от которой в этой папке правили: {путь: байты}. Это последняя общая с GitHub версия, а не самая свежая
+    скачанная: новое могли получить (git fetch) и в папку не внести — отставание сошло бы за свою правку и затёрло новое у всех.
+    Нет git, такой ветки или общей версии — пусто."""
     import io
     import tarfile
     for ref in ("origin/main", "origin/HEAD", "origin/master"):
-        data = git(root, "archive", "--format=tar", ref, timeout=60)
+        common = git(root, "merge-base", "HEAD", ref).decode().strip()
+        data = git(root, "archive", "--format=tar", common, timeout=60) if common else b""
         if data:
             with tarfile.open(fileobj=io.BytesIO(data)) as tar:
                 return {m.name: tar.extractfile(m).read() for m in tar.getmembers() if m.isfile() and not JUNK.search(os.path.basename(m.name))}
@@ -1602,6 +1607,28 @@ def adopt() -> None:
     os.rename(new, MIRROR)
 
 
+def git_aside() -> str:
+    """История git уходит из папки базы и ложится рядом: «git checkout» или «отменить изменения» в редакторе вернули бы папку
+    к старому коммиту, а обмен разослал бы это всем. Ветки, отложенное и рабочие копии целы. → где она; не было её — пусто."""
+    old, new, n = os.path.join(KB, ".git"), os.path.join(REPO, "claude-start.git"), 2
+    if not os.path.lexists(old):
+        return ""
+    while os.path.lexists(new):
+        new, n = os.path.join(REPO, f"claude-start-{n}.git"), n + 1
+    os.rename(old, new)
+    trees, box = [], os.path.join(new, "worktrees")
+    for name in sorted(os.listdir(box)) if os.path.isdir(box) else []:
+        mark = os.path.normpath(os.path.join(old, "worktrees", name, (slurp(os.path.join(box, name, "gitdir")) or b"").decode("utf-8", "replace").strip()))
+        if os.path.isfile(mark):
+            trees.append(os.path.dirname(mark))
+    if trees:                                  # рабочие копии помнят, где лежала история
+        run(["git", "--git-dir", new, "worktree", "repair", *trees])
+        lost = [t for t in trees if not git(t, "rev-parse", "--git-dir")]
+        if lost:
+            print(f"Рабочие копии базы потеряли историю: {', '.join(lost)}. Вернёт её команда: git --git-dir {new} worktree repair {' '.join(lost)}")
+    return new.replace(HOME, "~", 1)
+
+
 def second_copy(ex: Exchange, path: str) -> str:
     """Вторая копия базы: неотданное в ней — правкой, на её месте — ссылка на основную папку, сама она — рядом."""
     base, here = tree(path), scan(path)
@@ -1675,6 +1702,13 @@ def cmd_connect(args: list) -> int:
             ex.ask()
         except Trouble as err:                 # всё уже стоит: подтвердит ближайший обмен
             log(f"подключение не подтверждено: {err}")
+        try:                                   # последним: сорвись подключение раньше — папка осталась бы, какой была
+            side = git_aside()
+        except OSError as err:
+            side = ""
+            print(f"История git осталась в папке базы ({err}): не отменяйте в ней правки средствами git — обмен разошлёт это всем.")
+        if side:
+            print(f"Прежняя история git цела и лежит рядом с папкой базы: {side}. Сама папка теперь без git.")
     notes = collect("", "/")
     if notes:
         tell(notes)                            # это для агента: получит ближайшая сессия
