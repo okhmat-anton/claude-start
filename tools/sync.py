@@ -180,6 +180,32 @@ def scan(root: str, known=()) -> dict:
     return out
 
 
+def fold(rel: str) -> str:
+    """Имя, каким его видит Mac: большие буквы и малые — одно и то же. Так же сравнивает сервер."""
+    import unicodedata
+    return unicodedata.normalize("NFKD", rel).upper().lower()
+
+
+def same_names(root: str, have: dict, known) -> list:
+    """Сменили только регистр букв — для Mac имя то же, и второго такого база не возьмёт: возвращаем прежнее, на диске и в have,
+    иначе это ушло бы удалением. → прежние имена."""
+    gone, back = {fold(rel): rel for rel in known if rel not in have}, []
+    for new in [rel for rel in have if rel not in known and have[rel] is not UNREAD and fold(rel) in gone]:
+        old = gone[fold(new)]
+        want, now = old.split("/"), new.split("/")
+        try:
+            for i, name in enumerate(want):
+                at = os.path.join(root, *want[:i], now[i])
+                if now[i] != name and os.path.lexists(at):      # папку мог вернуть предыдущий файл
+                    os.rename(at, os.path.join(root, *want[:i], name))
+        except OSError as err:
+            log(f"имя {new} не вернулось к {old}: {err}")
+            continue
+        have[old] = have.pop(new)
+        back.append(old)
+    return back
+
+
 def linked(root: str, rel: str) -> bool:
     """На пути к файлу — символьная ссылка: запись по ней ушла бы из папки."""
     parts = rel.split("/")
@@ -389,6 +415,7 @@ def draft(name: str, accepted: dict):
         was = json.loads(slurp(memo) or b"{}") if MAIN in have else {}
     except ValueError:
         was = {}
+    same_names(at, have, {**was, **accepted})
     base = {}
     for rel, data in accepted.items():
         if not isinstance(data, bytes):
@@ -803,6 +830,9 @@ class Exchange:
 
     # ── весь обмен ──
     def run(self) -> dict:
+        back = same_names(KB, self.here, self.mirror)
+        if back:
+            tell(f"Сменить в имени один регистр букв нельзя: на Mac это тот же файл, а в базе он зовётся по-прежнему. Вернул имена: {', '.join(back)}; тексты целы. Нужно другое имя — назови иначе.", self.owner(back[0])[0])
         self.links()
         self.hear_whys()
         if not self.first:
@@ -951,6 +981,7 @@ class Exchange:
         """Пояснения команды why: лежат отдельно, пока обмен занят или нет сети."""
         box = os.path.join(EX, "why")
         own = self.own()
+        same = {fold(rel): rel for rel in own}
         for name in sorted(os.listdir(box)) if os.path.isdir(box) else []:
             path = os.path.join(box, name)
             try:
@@ -961,7 +992,7 @@ class Exchange:
             if rels is None:                   # всё, что меняла эта сессия; кто менял, неизвестно — тоже её
                 who = {rel: self.owner(rel) for rel in own}
                 rels = [r for r, (s, c) in who.items() if (s == said.get("s") if s else c == "" or inside(c, said.get("c") or "/"))]
-            for rel in rels:
+            for rel in [same.get(fold(r), r) for r in rels]:
                 self.st["why"][rel] = {"why": said.get("why", ""), "s": said.get("s", ""), "c": said.get("c", "")}
             os.remove(path)
         self.st["why"] = {rel: w for rel, w in self.st["why"].items() if rel in own}
@@ -1514,7 +1545,8 @@ def cmd_why(args: list) -> int:
     notes = collect(SESSION, os.getcwd())
     if notes:
         print(notes)
-    left = [rel for rel in rels or [] if rel not in ex.answered]
+    heard = {fold(rel) for rel in ex.answered}
+    left = [rel for rel in rels or [] if fold(rel) not in heard]
     if left or not (good or notes):
         print(f"Отдавать нечего: {', '.join(left) + ' — в базе уже такой' if left else 'своих правок в папке базы нет'}.")
     return 0 if len(good) == len(ex.answered) else 1
