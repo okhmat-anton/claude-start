@@ -128,20 +128,34 @@ make gc      # отчёт уборки
 ```
 
 ## Как вернуться на GitHub
-Если переезд пришлось отменить. Прежняя история лежит в папке базы на каждом компьютере, вернётся база одной правкой поверх неё.
+Если переезд пришлось отменить. При подключении обмен убрал историю git из папки базы и положил рядом:
+`~/.claude/knowledge-repo/claude-start.git`. База вернётся одной правкой поверх неё.
 
 1. На GitHub: репозиторий → Settings → Danger Zone → «Unarchive this repository».
 2. На компьютере, где работали последним, забрать свежее: `python3 ~/.claude/knowledge-repo/claude-start/tools/sync.py round`.
-3. Отключить обмен — после этого хук не останавливает git и не напоминает о странице:
-   `mv ~/.claude/knowledge-repo/exchange ~/.claude/knowledge-repo/exchange-off`. Знания проектов и память лежат в этой папке и на GitHub
-   не попадают.
-4. Встать на последнюю правку с GitHub — файлы в папке не меняются — и посмотреть, что уйдёт, нет ли лишнего:
+   Планировщик не отвечает — пропустить.
+3. Там же отключить обмен и вернуть историю на место. Файлы базы при этом не меняются, последняя строка показывает, что уйдёт:
+   посмотреть, нет ли лишнего.
    ```
-   cd ~/.claude/knowledge-repo/claude-start
-   git fetch origin && git reset origin/main
+   cd ~/.claude/knowledge-repo
+   mv exchange exchange-off
+   mv claude-start.git claude-start/.git
+   cd claude-start
+   git worktree repair
+   git fetch origin
+   git reset origin/main
    git status --short
    ```
-5. Отправить одной правкой: `git add -A && git commit -m "База вернулась из планировщика" && git push origin HEAD:main`.
-6. На остальных компьютерах — шаги 3 и 4. Список пуст — всё сошлось; нет — это правки, которые не успели уйти, для них шаг 5.
-7. Главный протокол и скиллы `start`, `daily-sync`, `knowledge-sync`, `knowledge-gc` ссылаются на страницу — попроси агента вернуть
+   Теперь хук не останавливает git и не напоминает о странице. Знания проектов и память остались в `exchange-off`: на GitHub они
+   не попадают.
+4. Отправить одной правкой:
+   ```
+   git add -A
+   git commit -m "База вернулась из планировщика"
+   git push origin HEAD:main
+   ```
+5. На остальных компьютерах — шаг 3. Список пуст — всё сошлось; нет — это правки, которые не успели уйти, для них шаг 4.
+   Рядом нет `claude-start.git` — компьютер подключали сразу к планировщику; тогда вместо `mv claude-start.git claude-start/.git`:
+   `git clone --no-checkout https://github.com/okhmat-anton/claude-start.git x && mv x/.git claude-start/.git && rmdir x`.
+6. Главный протокол и скиллы `start`, `daily-sync`, `knowledge-sync`, `knowledge-gc` ссылаются на страницу — попроси агента вернуть
    в них прежний порядок: версия до переезда — в `git log -- project_start.md knowledge/skills`.
