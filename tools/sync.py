@@ -146,6 +146,8 @@ def scan(root: str) -> dict:
         for name in names:
             path = os.path.join(at, name)
             if JUNK.search(name) or os.path.islink(path):
+                if re.search(r"\.sync-\d+$", name) and time.time() - os.lstat(path).st_mtime > 60:
+                    os.remove(path)            # обмен оборвался посреди записи — это её обрывок
                 continue
             try:
                 data = slurp(path)
@@ -602,7 +604,7 @@ def story(root: str, paths: list) -> dict:
 
 
 def ages(root: str) -> dict:
-    """{путь: [когда появился, когда менялся]} по git, сквозь переименования."""
+    """{путь: [когда менялся, когда появился]} по git, сквозь переименования."""
     out, now_name, when = {}, {}, ""
     for line in git(root, "log", "-M", "--name-status", "--format=%x01%at", timeout=60).decode("utf-8", "replace").splitlines():
         if line.startswith("\x01"):
@@ -612,7 +614,7 @@ def ages(root: str) -> dict:
             path = now_name.get(names[-1], names[-1])
             if kind[0] == "R":
                 now_name[names[0]] = path
-            out.setdefault(path, [when, when])[0] = when
+            out.setdefault(path, [when, when])[1] = when
     return out
 
 
@@ -638,7 +640,7 @@ class Exchange:
         self.net, self.session, self.cwd, self.begin, self.say = net, session, os.path.realpath(cwd) if cwd else "", begin, say
         self.first = first                     # подключение: своё уходит сразу, ждать нечего
         self.st = load("state.json")
-        for k in ("at", "gone", "refused", "clash", "why", "offers", "tasks", "projects", "local"):
+        for k in ("at", "gone", "refused", "clash", "why", "offers", "ahead", "tasks", "projects", "local"):
             self.st.setdefault(k, {})
         self.here, self.mirror = scan(KB), scan(MIRROR)
         self.touched = self.read_touched()
@@ -727,7 +729,7 @@ class Exchange:
             self.tidy()
         ans = self.ask()
         if ans.get("empty"):
-            self.first_copy(self.here if self.first else self.mirror)
+            self.first_copy()
             ans = self.ask()
         elif self.first:
             self.tidy()
@@ -738,7 +740,7 @@ class Exchange:
         self.save()                            # раньше самих текстов: иначе откат сервера между ними остался бы незамеченным
         self.give()
         if "files" in ans:
-            self.take(ans["files"])
+            self.take(ans["files"], ans.get("waits") or [])
         self.save()
         self.counters()
         self.finish()
@@ -810,21 +812,21 @@ class Exchange:
         tell(f"{why} Правка перенесена в черновик {path.replace(HOME, '~', 1)}, в папке — снова принятая версия.{kept} Проверь её там и предложи владельцу: {ME} offer --gives \"что изменится\" --why \"зачем\" --checked \"чем проверено\" {rel}", session)
 
     # ── первая копия и возвращение после сбоя ──
-    def first_copy(self, files: dict) -> None:
-        """Планировщик пуст: база приезжает целиком, с настоящими датами."""
-        files = {rel: d for rel, d in files.items() if rel != INDEX}
+    def first_copy(self) -> None:
+        """Планировщик пуст: база приезжает целиком, с настоящими датами. Впервые — какой лежит в папке; уже была у него —
+        какой он её отдал, а своё уйдёт следом правками."""
+        again = bool(self.st.get("ok"))
+        files = {rel: d for rel, d in (self.mirror if again else self.here).items() if rel != INDEX}
         if MAIN not in files:
             raise Trouble("база в планировщике пустая, и на этом компьютере её нет: первым подключите тот, на котором она есть")
-        born, bad, rows = ages(KB) if self.first else {}, {}, []
+        born, bad, rows = {} if again else ages(KB), {}, []
         for rel, data in sorted(files.items()):
             if data is UNREAD:
                 bad[rel] = "файл не читается"
                 continue
-            changed, added = self.st["at"].get(rel) or [None, None]
-            if rel in born:
-                added, changed = born[rel]
-                if self.first and data != self.mirror.get(rel):
-                    changed = iso(self.mtime(rel))
+            changed, added = self.st["at"].get(rel) or born.get(rel) or [None, None]
+            if data != self.mirror.get(rel):
+                changed = None                 # правили уже после того, как получили с GitHub
             rows.append({"path": rel, "text": as_text(data), "added": added or iso(self.mtime(rel)), "changed": changed or iso(self.mtime(rel))})
         parts = list(chunks(rows))
         for i, part in enumerate(parts):
@@ -844,7 +846,8 @@ class Exchange:
         self.save()
 
     def give_back(self, files: dict) -> None:
-        """Планировщик откатился к старой копии: возвращаем версии, которые он сам нам отдал."""
+        """Планировщик откатился к старой копии: возвращаем версии, которые он сам нам отдал. Программу владелец примет заново,
+        а до его решения здесь работает она же (ahead), а не вчерашняя."""
         rows = []
         for rel, data in self.mirror.items():
             if rel not in SERVICE and (files.get(rel) or [""])[0] != sha(data):
@@ -853,6 +856,8 @@ class Exchange:
             for r in self.net.ask("push", {"lost": True, "files": part})["results"]:
                 if not r.get("ok"):
                     log(f"не вернулось {r.get('path')}: {r.get('error')}")
+                elif r.get("waits"):
+                    self.st["ahead"][r["path"]] = {"h": (files.get(r["path"]) or [""])[0], "offer": r["offer"]}
         log(f"планировщик откатился, вернул версий: {len(rows)}")
 
     # ── своё ──
@@ -996,13 +1001,14 @@ class Exchange:
             ids = ans["left"] + ids[2000:]
         return out
 
-    def take(self, files: dict) -> None:
+    def take(self, files: dict, waits: list) -> None:
         """Забрать то, чем список планировщика отличается от mirror. Нет в нём главного протокола — это поломка, а не новость."""
         if MAIN not in files:
             return log("в списке планировщика нет главного протокола — ничего не трогаю")
         want, at = [], self.st["at"]
+        ahead = self.st["ahead"] = {rel: a for rel, a in self.st["ahead"].items() if a["h"] == (files.get(rel) or [""])[0] and a["offer"] in waits}
         for rel, (h, changed, added) in files.items():
-            if rel in self.sent or not safe(rel):
+            if rel in self.sent or rel in ahead or not safe(rel):
                 continue
             mine, have = self.mirror.get(rel), self.here.get(rel)
             if mine is not None and sha(mine) == h:
@@ -1017,7 +1023,7 @@ class Exchange:
                 want.append(rel)
         got = self.fetch([f"c/{rel}" for rel in want])
         fresh = {rel: got[f"c/{rel}"]["text"].encode() for rel in want if got.get(f"c/{rel}", {}).get("h") == files[rel][0]}
-        for rel in [r for r in self.mirror if r not in files and r not in SERVICE and r not in self.sent]:
+        for rel in [r for r in self.mirror if r not in files and r not in SERVICE and r not in self.sent and r not in ahead]:
             if rel not in self.here:
                 self.mirrored(rel, None)
             elif self.here[rel] == self.mirror[rel]:
@@ -1633,9 +1639,9 @@ def cmd_connect(args: list) -> int:
             for rel in [r for r, row in files.items() if not isinstance(ex.here.get(r), bytes) or sha(ex.here[r]) != row[0]]:
                 why = next((s["error"] for s in ex.st.get("stuck") or [] if s["path"] == rel), "") or ex.st["refused"].get(rel, {}).get("error") or "здесь лежит своя правка, она ждёт"
                 print(f"  отличается {rel}: {why}")
-            gave = [rel for rel, r in ex.answered.items() if r.get("ok")]
-            if gave:
-                print(f"Своё с этого компьютера отдано: {', '.join(gave)}.")
+        gave = [rel for rel, r in ex.answered.items() if r.get("ok")]
+        if gave:
+            print(f"Своё с этого компьютера отдано: {', '.join(gave)}.")
         live = [p for p in ex.st["projects"].values() if p.get("pid")]
         print(f"Знания проектов: {many(len(live), 'проект', 'проекта', 'проектов')}, {many(sum(len(p['files']) for p in live), 'файл', 'файла', 'файлов')}.", flush=True)
         for path in ex.clones:
