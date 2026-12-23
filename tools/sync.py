@@ -683,7 +683,8 @@ def files_of(p: dict) -> dict:
         for n in os.listdir(folder) if os.path.isdir(folder) else []:
             if n.endswith(".md"):
                 out[f"memory/{prefix}{n}"] = os.path.join(folder, n)
-    return out
+    homes = [root, *(os.path.realpath(folder) for folder, _ in p.get("memory", []))]      # ссылка на чужой файл — не знания проекта
+    return {rel: path for rel, path in out.items() if any(inside(os.path.realpath(path), home) for home in homes)}
 
 
 def story(root: str, paths: list) -> dict:
@@ -830,6 +831,9 @@ class Exchange:
         return path.replace(HOME, "~", 1)
 
     def draft_name(self, cwd: str) -> str:
+        at = os.path.relpath(os.path.realpath(cwd), os.path.realpath(DRAFTS)).split("/")[0] if cwd else ".."
+        if at not in (".", ".."):              # команду дали прямо из черновика
+            return at
         return re.sub(r"[^\w.-]", "-", (project_at(cwd) if cwd else {}).get("name") or "") or "claude-start"
 
     def accepted(self) -> dict:
