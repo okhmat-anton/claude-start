@@ -56,6 +56,14 @@ class Trouble(Exception):
     """Обмен не вышел; причина — словами для человека."""
 
 
+class Unsure(Trouble):
+    """Проба не успела или не запустилась: судить по ней о программе нельзя."""
+
+    def __init__(self, rel: str):
+        super().__init__(f"проба не закончилась на {rel} — компьютер занят, повтори через минуту")
+        self.rel = rel
+
+
 # --------------------------------------------------------------------------- мелочи
 
 
@@ -380,6 +388,8 @@ def check(files: dict, changed) -> dict:
             if tool and shutil.which(tool[0]):
                 put(path, data)
                 code, _, err = run([*tool, path], env=env)
+                if code < 0:
+                    raise Unsure(rel)
                 if code:
                     bad[rel] = f"не разбирается: {last(err)}"
         if bad or not any(re.match(r"tools/.*\.py$", rel) for rel in changed) or "tools/hook.py" not in files:
@@ -395,10 +405,14 @@ def check(files: dict, changed) -> dict:
         ask = {**inp, "tool_name": "AskUserQuestion", "tool_input": {"questions": [{"question": "Какой сложности задача?", "header": "Сложность"}]}, "tool_response": {"answers": {"Какой сложности задача?": "Простая"}}}
         for event in ("session-start", "prompt", "tool", "command", "ask", "stop"):
             code, _, err = run([sys.executable, os.path.join(kb, "tools", "hook.py"), event], 15, cwd=work, env=env, input=json.dumps(ask if event == "ask" else inp).encode())
+            if code < 0:
+                raise Unsure("tools/hook.py")
             if code or "failed" in err or "Traceback" in err:
                 return {"tools/hook.py": f"не отвечает на событие {event}: {last(err)}"}
         if "tools/sync.py" in files:
             code, _, err = run([sys.executable, os.path.join(kb, "tools", "sync.py"), "status"], 15, cwd=work, env=env)
+            if code < 0:
+                raise Unsure("tools/sync.py")
             if code:
                 return {"tools/sync.py": f"не запускается: {last(err)}"}
         return bad
@@ -1154,27 +1168,36 @@ class Exchange:
         self.install({rel: d for rel, d in fresh.items() if is_program(rel)}, files)
 
     def install(self, new: dict, files: dict) -> None:
-        """Принятые программы ставятся после пробы, все или ни одной: порознь они могут и не работать."""
-        mark = sha(json.dumps(sorted((rel, sha(d) if d is not None else "") for rel, d in new.items())).encode())
-        if not new or self.st.get("bad") == mark:
-            if not new and self.st.get("stuck"):
-                self.st.update(stuck=[], bad="")
+        """Принятые программы ставятся после пробы, все или ни одной: порознь они могут и не работать. Не прошли — снова через час.
+        Проба не успела — в следующий обмен, и только третья такая подряд — отказ."""
+        mark, bad, had = sha(json.dumps(sorted((rel, sha(d) if d is not None else "") for rel, d in new.items())).encode()), self.st.get("bad"), self.st.get("stuck") or []
+        bad = bad if isinstance(bad, dict) and bad.get("mark") == mark else {}
+        if not new or time.time() - bad.get("t", 0) < 3600:
+            if not new and had:
+                self.st.update(stuck=[], bad={})
             return
-        after = {**self.accepted(), **new}
-        errors = check({rel: d for rel, d in after.items() if d is not None}, list(new))
-        had = self.st.get("stuck") or []
-        self.st["stuck"], self.st["bad"] = [{"path": rel, "error": e} for rel, e in errors.items()], mark if errors else ""
+        after, late = {**self.accepted(), **new}, bad.get("late", 0) + 1
+        try:
+            errors, late = check({rel: d for rel, d in after.items() if d is not None}, list(new)), 0
+        except Unsure as err:
+            errors = {err.rel: "три пробы подряд не закончились вовремя"} if late > 2 else {}
+            if not errors:
+                self.st["bad"] = {"mark": mark, "late": late}
+                return log(str(err))
+        self.st["stuck"] = [{"path": rel, "error": e} for rel, e in errors.items()]
+        self.st["bad"] = {"mark": mark, "t": time.time(), "late": late} if errors else {}
         if errors:
             log(f"программы не поставлены: {errors}")
+        if errors and self.st["stuck"] != had:
             tell("Принятая программа здесь не запускается, работает прежняя: " + "; ".join(f"{rel} — {e}" for rel, e in errors.items()) + f". Исправь её в черновике ({ME} draft) и предложи снова.")
-        else:
+        if not errors:
             for rel, data in sorted(new.items(), key=lambda x: x[0] == "tools/hook.py"):      # крючок — последним: он зовёт остальные
                 if self.lay(rel, data, self.here.get(rel)) and data is not None:
                     self.st["at"][rel] = files[rel][1:]
             for name in os.listdir(DRAFTS) if os.path.isdir(DRAFTS) else []:
                 if os.path.isfile(os.path.join(DRAFTS, name, "from.json")):
                     draft(name, self.accepted())      # дальше в черновике правят уже от принятого
-        if errors or had:
+        if self.st["stuck"] != had:
             self.ask()                         # причина — у подключения на странице, сразу
 
     def tally(self, base: bytes):
