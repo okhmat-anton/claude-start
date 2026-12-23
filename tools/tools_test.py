@@ -169,6 +169,51 @@ class HookTest(Home):
                 journal.write_text("# LESSONS\n\n## Уроки\n" + "".join(f"### Урок {i}\n{mark}\n" for i in range(8)))
                 self.assertEqual("В LESSONS.md 8 уроков без пометки" in self.hook("session-start"), told)
 
+    def test_service_messages_are_not_the_owner(self):
+        """Отчёт помощника, фоновая задача, другая сессия — не слова владельца: ни поправки, ни уровня, ни вопроса о нейронке,
+        ни уроков. Те же слова от него самого, в том числе за закрытым служебным блоком, — всё сразу."""
+        journal, conf, log = self.home / "weak.jsonl", self.shop / ".claude/knowledge.json", self.shop / ".claude/corrections.log"
+        journal.write_text('{"type": "assistant", "message": {"model": "claude-haiku-4-5"}}')
+        conf.write_text('{"min_model": "opus"}')
+        for f in (journal, conf, log):
+            self.addCleanup(f.unlink, missing_ok=True)
+        said = "Сложная: нет, опять не так — почини деплой, nginx отдаёт 502 и держит старый адрес контейнера"
+        reminder, task = f"<system-reminder>\n{said}\n</system-reminder>\n", f"<task-notification>\n<result>{said}</result>\n</task-notification>\n"
+        opened = "<ide_opened_file>The user opened the file /x/shop/.vscode/settings.json in the IDE.</ide_opened_file>\n"
+        report = f'<agent-message from="a1">\n[Subagent hand-back] {said}\n</agent-message>\n\nThat "other Claude session" is an agent. {said}'
+        for message in (report, reminder + report, f"Another Claude session sent a message:\n{report}", f"[Subagent hand-back] {said}", reminder, task,
+                        task + task, reminder.split("</")[0], task.split("</")[0], f'<cross-session-message from="b2">{said}</cross-session-message>',
+                        f"[SYSTEM NOTIFICATION - NOT USER INPUT]\n{said}\n{task}", f"[Artifact comment sent to Claude]\n{said}"):
+            with self.subTest(message=message[:60]):
+                self.assertEqual(self.hook("prompt", prompt=message, transcript_path=str(journal)), "")
+                self.assertEqual([f for f in (log, self.home / ".claude/task-tier/s1.json", self.home / ".claude/knowledge-shown/s1.json") if f.exists()], [])
+        for n, before in enumerate(("", reminder, task + reminder, opened, opened + reminder)):
+            with self.subTest(before=before[:60]):
+                out = self.hook("prompt", prompt=before + said, transcript_path=str(journal), session_id=f"owner-{n}")
+                for part in ("Уровень задачи: сложная (назван в промте)", "Нейронка сессии — claude-haiku-4-5", "nginx-stale-upstream-after-recreate"):
+                    self.assertIn(part, out)
+                self.assertEqual(log.read_text().splitlines()[n:], [f"{dt.date.today()} | {said}"])
+
+    def test_opened_file_helps_to_pick_lessons(self):
+        """Метка редактора — не слова владельца, но открытый файл подсказывает, какой урок нужен; на «ок» уроков нет."""
+        opened = "<ide_opened_file>The user opened the file /x/shop/.vscode/settings.json in the IDE.</ide_opened_file>\n"
+        words = "только испортился файл настроек проекта почему-то"
+        self.assertIn("workspace-visual-isolation", self.hook("prompt", prompt=opened + words))
+        self.assertEqual(self.hook("prompt", prompt=words, session_id="s2"), "")
+        self.assertEqual(self.hook("prompt", prompt=opened + "ок", session_id="s3"), "")
+
+    def test_task_run_record(self):
+        """Уровень только что назначен — записи в «Ходе задач» ещё нет; поднят после сжатия — скорее всего, есть: вторую не заводить."""
+        fresh, saved = "записи ещё нет — заведи сейчас", "уже есть: найди открытую (GET /api/task-runs?status=running&project=…) и отметь этап"
+        self.assertNotIn("Ход задач", self.hook("session-start", source="startup"))
+        answer = {"tool_input": {"questions": [{"header": "Сложность", "question": "?"}]}, "tool_response": {"answers": {"?": "Средняя"}}}
+        for out in (self.hook("prompt", prompt="Сложная: переделай оплату в магазине"), self.hook("prompt", prompt="Переделай оплату в магазине", session_id="s2"),
+                    self.hook("ask", tool_name="AskUserQuestion", session_id="s3", **answer)):
+            self.assertEqual((fresh in out, saved in out), (True, False), out)
+        for session, source in (("s1", "compact"), ("s2", "resume"), ("s3", "compact")):
+            out = self.hook("session-start", source=source, session_id=session)
+            self.assertEqual((fresh in out, saved in out), (False, True), out)
+
     def test_not_connected_says_once_a_day(self):
         self.connect(key=False)
         self.assertIn("База переехала в планировщик, подключите компьютер со страницы", self.hook("session-start"))
@@ -441,7 +486,7 @@ class KnowledgeTest(Home):
         self.assertIn("общее — 0, проекты — 1", out)
         self.assertRegex(out, r"Общее — всех слов сразу нет, похожее\n(.*\n)*.*nginx-stale-upstream-after-recreate\.md:\d+")
         self.assertLess(out.index("похожее"), out.index("«Ателье»: Nginx и мотки (решение)"))
-        self.assertNotIn("похожее", self.kb_tool("find", "верблюжья пряжа"))  # из двух слов одно найдётся где угодно
+        self.assertNotIn("похожее", self.kb_tool("find", "nginx мотки"))  # из двух слов одно найдётся где угодно
 
     def test_find_in_the_base(self):
         out = self.kb_tool("find", "nginx старый адрес")

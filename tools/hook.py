@@ -3,7 +3,8 @@
 
   prompt         UserPromptSubmit — подмешать подходящие уроки; записать поправку владельца;
                  уровень задачи назван в промте — записать; не назван, а промт похож на задачу — записать
-                 «простая» по умолчанию и напомнить перепроверить (не простая — предложить кнопками)
+                 «простая» по умолчанию и напомнить перепроверить (не простая — предложить кнопками); служебное
+                 сообщение (отчёт помощника, фоновая задача, другая сессия) — не слова владельца, пропустить
   tool           PreToolUse (все инструменты) — нейронка слабее минимального уровня проекта стоит и ждёт кнопку
                  владельца: до неё проходит только сам вопрос; папка базы на подключённом компьютере: программы — в
                  черновике, git не нужен; записки обмена этой сессии; Bash — ещё и уроки по шаблону команды
@@ -57,6 +58,25 @@ CORRECTION_MARKERS = re.compile(
 
 
 HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?([^\n]*)\n.*?\n\1\s*$", re.S | re.M)
+
+# Тем же событием, что и слова владельца, приходит служебное. Закрытый блок в начале снимается: за ним бывают его слова.
+# Отчёт помощника служебный целиком: после </agent-message> программа дописывает своё пояснение.
+LEADING_BLOCK = re.compile(r"\s*<(system-reminder|task-notification|ide_\w+)\b[^>]*>.*?</\1>", re.S)
+SERVICE_MESSAGE = re.compile(
+    r"\s*(?:<(?:agent-message|cross-session-message|task-notification|system-reminder)\b|"
+    r"Another Claude session sent a message|\[(?:SYSTEM NOTIFICATION|Subagent hand-back|Artifact comment))"
+)
+
+
+def owner_words(message: str) -> tuple[str, str]:
+    """(слова владельца, метка редактора перед ними — какой файл открыт); слов нет — сообщение служебное."""
+    editor = ""
+    while block := LEADING_BLOCK.match(message):
+        if block[1].startswith("ide_"):
+            editor += block[0]
+        message = message[block.end():]
+    return ("" if SERVICE_MESSAGE.match(message) else message.strip()), editor
+
 
 # --------------------------------------------------------------------------- уровень задачи
 
@@ -150,10 +170,13 @@ START_STEP = (
 )
 
 
-def tier_line(tier: str, how: str, offer: bool = False) -> str:
-    """offer — задача только что получила уровень (назван в промте или выбран кнопками): время возразить и спросить."""
+def tier_line(tier: str, how: str, offer: bool = False, saved: bool = False) -> str:
+    """offer — задача только что получила уровень (назван в промте или выбран кнопками): время возразить и спросить;
+    saved — уровень поднят из файла сессии (сжатие, возобновление): задача уже идёт, вторую запись не заводить."""
+    log = ("запись, скорее всего, уже есть: найди открытую (GET /api/task-runs?status=running&project=…) и отметь этап; "
+           "нет — заведи" if saved else "записи ещё нет — заведи сейчас")
     return (f"Уровень задачи: {TIERS[tier]} ({how}). Протокол: {TIER_PROTOCOL[tier]}. "
-            "Ход задач (skill task-log): записи ещё нет — заведи сейчас; этапы отмечай по ходу, закрой в конце."
+            f"Ход задач (skill task-log): {log}; этапы отмечай по ходу, закрой в конце."
             + (START_STEP if offer and tier != "simple" else ""))
 
 
@@ -667,7 +690,9 @@ def remember_shown(f: Path, shown: set[str], names: list[str], project: str) -> 
 
 
 def on_prompt(inp: dict) -> None:
-    prompt = str(inp.get("prompt") or "")
+    prompt, editor = owner_words(str(inp.get("prompt") or ""))
+    if not prompt:
+        return
     root, project, stack = project_of(inp.get("cwd", ""))
     # 1. поправка владельца → журнал для retro
     if (root / ".claude").is_dir() and CORRECTION_MARKERS.search(prompt) and len(prompt) < 2000:
@@ -690,11 +715,11 @@ def on_prompt(inp: dict) -> None:
     gate_line = gate_on_prompt(inp, prompt)
     if gate_line:
         print(gate_line)
-    # 3. подходящие уроки
+    # 3. подходящие уроки: открытый в редакторе файл тоже подсказывает, какие
     if len(prompt) < 25:
         return
     f, shown = shown_set(session)
-    res = kb.match(prompt=prompt, stack=stack, limit=3, threshold=3, exclude=shown)
+    res = kb.match(prompt=editor + prompt, stack=stack, limit=3, threshold=3, exclude=shown)
     if not res:
         return
     print("Из общей базы знаний, по теме запроса (применил — отметь в retro через knowledge.py hit):")
@@ -805,7 +830,7 @@ def on_session_start(inp: dict) -> None:
                      f"нейронки слабее минимума проекта не работает. Запусти: bash {kb.ROOT}/tools/install.sh")
     t = load_tier(session)
     if t.get("tier") in TIERS:
-        notes.append(tier_line(t["tier"], TIER_SOURCE_HOW.get(str(t.get("source")), "выбран") + " ранее в этой сессии"))
+        notes.append(tier_line(t["tier"], TIER_SOURCE_HOW.get(str(t.get("source")), "выбран") + " ранее в этой сессии", saved=True))
     for name in ("CLAUDE.md", "Claude.md"):
         p = root / name
         if p.exists():
