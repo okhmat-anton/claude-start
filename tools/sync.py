@@ -48,6 +48,7 @@ USAGE, INDEX = "knowledge/usage.json", "knowledge/INDEX.md"
 SERVICE = (USAGE, INDEX)       # счётчики складываются числами, оглавление собирается на месте: правками не считаются
 NEEDED = ("tools/hook.py", "tools/knowledge.py", "tools/sync.py", "tools/install.sh")     # пропадёт хоть один — встанут все сессии
 JUNK = re.compile(r"^\.DS_Store$|\.pyc$|\.tmp$|\.tmp\.|\.sw[a-p]$|~$|^\.#|\.sync-\d+$")
+SKIP = (".git", "__pycache__", "node_modules")
 UNREAD = object()              # файл есть, а прочитать не вышло: не трогаем и стёртым не считаем
 
 
@@ -151,25 +152,38 @@ def log(line: str) -> None:
         pass
 
 
-def scan(root: str) -> dict:
-    """{путь: байты} всей папки, без мусора и .git; не прочитали — UNREAD. Имена — в той же записи, что на сервере (NFC)."""
+def scan(root: str, known=()) -> dict:
+    """{путь: байты} всей папки, без мусора и .git. Не прочитали или на пути символьная ссылка — UNREAD, и у known за нею тоже:
+    иначе это сошло бы за удаление. Имена — в той же записи, что на сервере (NFC)."""
     import unicodedata
-    out = {}
+    out, links = {}, []
     for at, dirs, names in os.walk(root):
-        dirs[:] = [d for d in dirs if d not in (".git", "__pycache__", "node_modules") and not os.path.islink(os.path.join(at, d))]
-        for name in names:
+        dirs[:] = [d for d in dirs if d not in SKIP]
+        for name in [*names, *(d for d in dirs if os.path.islink(os.path.join(at, d)))]:
             path = os.path.join(at, name)
-            if JUNK.search(name) or os.path.islink(path):
+            if JUNK.search(name):
                 if re.search(r"\.sync-\d+$", name) and time.time() - os.lstat(path).st_mtime > 60:
                     os.remove(path)            # обмен оборвался посреди записи — это её обрывок
                 continue
-            try:
-                data = slurp(path)
-            except OSError:
+            rel = unicodedata.normalize("NFC", os.path.relpath(path, root))
+            if os.path.islink(path):
+                links.append(rel)
                 data = UNREAD
+            else:
+                try:
+                    data = slurp(path)
+                except OSError:
+                    data = UNREAD
             if data is not None:
-                out[unicodedata.normalize("NFC", os.path.relpath(path, root))] = data
+                out[rel] = data
+    out.update({rel: UNREAD for rel in known for link in links if rel.startswith(link + "/")})
     return out
+
+
+def linked(root: str, rel: str) -> bool:
+    """На пути к файлу — символьная ссылка: запись по ней ушла бы из папки."""
+    parts = rel.split("/")
+    return any(os.path.islink(os.path.join(root, *parts[:i + 1])) for i in range(len(parts)))
 
 
 def inside(path: str, folder: str) -> bool:
@@ -370,7 +384,7 @@ def draft(name: str, accepted: dict):
     """Черновик базы для проекта: копия принятого, сделанное в нём раньше — цело. → (папка, {путь: версия, от которой правят})."""
     root = os.path.join(DRAFTS, name)
     at, memo = os.path.join(root, "claude-start"), os.path.join(root, "from.json")
-    have = scan(at)
+    have = scan(at, accepted)
     try:
         was = json.loads(slurp(memo) or b"{}") if MAIN in have else {}
     except ValueError:
@@ -380,6 +394,8 @@ def draft(name: str, accepted: dict):
         if not isinstance(data, bytes):
             continue
         mine = have.get(rel)
+        if mine is UNREAD or linked(at, rel):
+            continue
         if rel in was and mine != data and (mine is None or sha(mine) != was[rel]):
             base[rel] = was[rel]               # здесь правили или отсюда убрали
             continue
@@ -388,7 +404,7 @@ def draft(name: str, accepted: dict):
         if rel not in SERVICE:
             base[rel] = sha(data)
     for rel, mine in have.items():
-        if rel not in accepted and rel in was and sha(mine) == was[rel]:
+        if rel not in accepted and rel in was and mine is not UNREAD and sha(mine) == was[rel]:
             os.remove(os.path.join(at, rel))   # в базе этого больше нет, и здесь не правили
     put(memo, json.dumps(base).encode())
     return at, base
@@ -396,6 +412,10 @@ def draft(name: str, accepted: dict):
 
 def lay(path: str, data: bytes) -> None:
     put(path, data, 0o755 if data.startswith(b"#!") else 0o644)
+
+
+def unread(rel: str) -> str:
+    return "на его пути символьная ссылка" if linked(KB, rel) else "файл не читается"
 
 
 def prune(folder: str) -> None:
@@ -683,7 +703,8 @@ class Exchange:
         self.st = load("state.json")
         for k in ("at", "gone", "refused", "clash", "why", "offers", "ahead", "tasks", "projects", "local"):
             self.st.setdefault(k, {})
-        self.here, self.mirror = scan(KB), scan(MIRROR)
+        self.mirror = scan(MIRROR)
+        self.here = scan(KB, self.mirror)
         self.touched = self.read_touched()
         self.sent, self.laid, self.answered, self.denied = set(), set(), {}, {}
         self.confirm = not first and load("key.json").get("fresh", False)      # ключ новый: первый удачный обмен гасит прежний
@@ -738,7 +759,7 @@ class Exchange:
         Не ложится — запись в журнал: из-за одного файла остальные не ждут."""
         path = os.path.join(KB, rel)
         try:
-            if slurp(path) != seen:
+            if linked(KB, rel) or slurp(path) != seen:
                 return False
             if data is None and seen is not None:
                 os.remove(path)
@@ -773,8 +794,16 @@ class Exchange:
     def accepted(self) -> dict:
         return {**self.mirror, **{rel: self.here[rel] for rel in SERVICE if isinstance(self.here.get(rel), bytes)}}
 
+    def links(self) -> None:
+        """Символьные ссылки в папке базы: через них обмен не ходит. Агенту — один раз."""
+        now = sorted(rel for rel, data in self.here.items() if data is UNREAD and os.path.islink(os.path.join(KB, rel)))
+        if now and now != self.st.get("links"):
+            tell(f"В папке базы стоят символьные ссылки: {', '.join(now)}. Через них обмен не ходит: что за ними — не отдаётся, новое туда не ложится. Верни на их место настоящие папки и файлы.")
+        self.st["links"] = now
+
     # ── весь обмен ──
     def run(self) -> dict:
+        self.links()
         self.hear_whys()
         if not self.first:
             self.tidy()
@@ -873,7 +902,7 @@ class Exchange:
         born, bad, rows = {} if again else ages(KB), {}, []
         for rel, data in sorted(files.items()):
             if data is UNREAD:
-                bad[rel] = "файл не читается"
+                bad[rel] = unread(rel)
                 continue
             changed, added, *was = self.st["at"].get(rel) or born.get(rel) or [None, None]
             if data != self.mirror.get(rel):
@@ -1074,6 +1103,8 @@ class Exchange:
             elif isinstance(have, bytes) and sha(have) == h:
                 self.mirrored(rel, have)       # уже лежит: прошлый обмен оборвался на полпути
                 at[rel] = when
+            elif have is UNREAD:
+                continue
             elif have == mine:                 # своей правки здесь нет
                 want.append(rel)
             elif mine is None and is_program(rel):      # папка не из этой базы: действует программа, принятая владельцем
@@ -1119,6 +1150,8 @@ class Exchange:
         """Счётчики в папке: base от планировщика и своя прибавка сверху. Файл пуст, не читается или в нём не хватает записей —
         это поломка, а не правка: вернётся base. → прибавка; файл занят — None, счётчики подождут следующего обмена."""
         path = os.path.join(KB, USAGE)
+        if linked(KB, USAGE):
+            return None
         try:
             with lock(2, os.path.dirname(path)):
                 cur = as_counts(slurp(path))
@@ -1732,7 +1765,7 @@ def cmd_connect(args: list) -> int:
             same = sum(1 for rel, row in files.items() if isinstance(ex.here.get(rel), bytes) and sha(ex.here[rel]) == row[0])
             print(f"База на месте: {KB.replace(HOME, '~', 1)}. Сверено: {same} из {len(files)}.", flush=True)
             for rel in [r for r, row in files.items() if not isinstance(ex.here.get(r), bytes) or sha(ex.here[r]) != row[0]]:
-                why = next((s["error"] for s in ex.st.get("stuck") or [] if s["path"] == rel), "") or ex.st["refused"].get(rel, {}).get("error") or "здесь лежит своя правка, она ждёт"
+                why = next((s["error"] for s in ex.st.get("stuck") or [] if s["path"] == rel), "") or ex.st["refused"].get(rel, {}).get("error") or (unread(rel) if ex.here.get(rel) is UNREAD else "здесь лежит своя правка, она ждёт")
                 print(f"  отличается {rel}: {why}")
         gave = [rel for rel, r in ex.answered.items() if r.get("ok")]
         if gave:
