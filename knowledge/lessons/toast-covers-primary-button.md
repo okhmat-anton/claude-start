@@ -2,9 +2,9 @@
 name: toast-covers-primary-button
 description: Всплывающая строка легла на главную кнопку и на кнопки листа — место проверяй на экране с подвалом и при открытом листе; CSS с предком проверяй в браузере
 stack: [web-ui, vue]
-status: candidate
+status: mature
 created: 2026-11-23
-seen_in: [gym-bro-3]
+seen_in: [gym-bro-3, planning]
 triggers:
   keywords: [toast, всплывающая строка, тост, закрывает кнопку, снекбар, snackbar, подвал экрана, ':has(']
   commands: []
