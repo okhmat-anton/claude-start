@@ -196,27 +196,29 @@ def git(root: str, *args: str, timeout: int = 30) -> bytes:
 
 
 class lock:
-    """Папку базы делят все сессии компьютера: обмен — один за раз. Не дождались — TimeoutError."""
+    """Папку базы делят все сессии компьютера: обмен — один за раз. folder — замок на ней самой: под таким knowledge.py пишет
+    счётчики. Не дождались — TimeoutError."""
 
-    def __init__(self, wait: float):
-        self.wait = wait
+    def __init__(self, wait: float, folder: str = ""):
+        self.wait, self.folder = wait, folder
 
     def __enter__(self):
         import fcntl
         os.makedirs(EX, mode=0o700, exist_ok=True)
-        self.fh, end = open(os.path.join(EX, "lock"), "a"), time.time() + self.wait
+        self.fd = os.open(self.folder or os.path.join(EX, "lock"), os.O_RDONLY if self.folder else os.O_RDWR | os.O_CREAT, 0o600)
+        end = time.time() + self.wait
         while True:
             try:
-                fcntl.flock(self.fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 return self
             except OSError:
                 if time.time() >= end:
-                    self.fh.close()
+                    os.close(self.fd)
                     raise TimeoutError from None
-                time.sleep(0.1)
+                time.sleep(0.05)
 
     def __exit__(self, *_):
-        self.fh.close()
+        os.close(self.fd)
 
 
 # --------------------------------------------------------------------------- сеть
@@ -410,18 +412,20 @@ def prune(folder: str) -> None:
 
 
 def grown(was: dict, cur: dict) -> dict:
-    """Чем cur отличается от was: числа — прибавкой, даты — новой, оценки и ответы владельца — целиком, {"=": значение}."""
+    """Чем cur прибавилось против was: числа — прибавкой, даты — новой, оценки и ответы владельца — целиком, {"=": значение}.
+    Убавиться нечему: меньше или нет вовсе — файл испорчен. Одну оценку снимает отказ."""
     out = {}
     for k, v in cur.items():
         w = was.get(k)
         if k in ("scores", "decisions") and isinstance(v, dict):
-            w = w if isinstance(w, dict) else {}
-            d = {**{p: {"=": x} for p, x in v.items() if w.get(p) != x}, **{p: {"=": None} for p in w if p not in v}}
+            w, said = w if isinstance(w, dict) else {}, cur.get("decisions") or {}
+            d = {p: {"=": x} for p, x in v.items() if w.get(p) != x}
+            d.update({p: {"=": None} for p in w if k == "scores" and p not in v and (said.get(p) or {}).get("answer", "accepted") != "accepted"})
         elif isinstance(v, dict):
             d = grown(w if isinstance(w, dict) else {}, v)
         elif isinstance(v, (int, float)) and not isinstance(v, bool):
             n = w if isinstance(w, (int, float)) else 0
-            if v != n or w is None:
+            if v > n or w is None:
                 out[k] = v - n
             continue
         elif isinstance(v, str) and v != w:
@@ -1111,13 +1115,28 @@ class Exchange:
         if errors or had:
             self.ask()                         # причина — у подключения на странице, сразу
 
+    def tally(self, base: bytes):
+        """Счётчики в папке: base от планировщика и своя прибавка сверху. Файл пуст, не читается или в нём не хватает записей —
+        это поломка, а не правка: вернётся base. → прибавка; файл занят — None, счётчики подождут следующего обмена."""
+        path = os.path.join(KB, USAGE)
+        try:
+            with lock(2, os.path.dirname(path)):
+                cur = as_counts(slurp(path))
+                add = grown(as_counts(self.mirror[USAGE]), cur) if USAGE in self.mirror else {}
+                new = grow(as_counts(base), add)
+                if new != cur:
+                    put(path, (json.dumps(new, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode())
+                self.here[USAGE] = slurp(path)
+                return add
+        except (OSError, TimeoutError) as err:
+            log(f"счётчики подождут: {err or 'их пишет другая сессия'}")
+            return None
+
     def grown(self) -> dict:
         """Прибавка счётчиков, которую сервер ещё не подтвердил."""
-        cur = self.here.get(USAGE)
-        if "counts" not in self.st and USAGE in self.mirror and isinstance(cur, bytes):
-            add = grown(as_counts(self.mirror[USAGE]), as_counts(cur))
-            if add:
-                self.st["counts"] = {"id": f"{time.time_ns()}-{os.getpid()}", "add": add, "upto": as_text(cur) or "{}"}
+        add = self.tally(self.mirror[USAGE]) if "counts" not in self.st and USAGE in self.mirror else None
+        if add:
+            self.st["counts"] = {"id": f"{time.time_ns()}-{os.getpid()}", "add": add, "upto": self.here[USAGE].decode()}
         return self.st.get("counts") or {}
 
     def counters(self) -> None:
@@ -1125,12 +1144,10 @@ class Exchange:
         if "counts" in self.st or (USAGE in self.mirror and time.time() - self.st.get("counted", 0) < DAY):
             return
         got = self.fetch([f"c/{USAGE}"]).get(f"c/{USAGE}")
+        if got and self.tally(got["text"].encode()) is None:
+            return
         if got:
-            path, base = os.path.join(KB, USAGE), got["text"].encode()
-            add = grown(as_counts(self.mirror.get(USAGE)), as_counts(slurp(path))) if USAGE in self.mirror else {}
-            put(path, (json.dumps(grow(as_counts(base), add), ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode())
-            self.here[USAGE] = slurp(path)
-            self.mirrored(USAGE, base)
+            self.mirrored(USAGE, got["text"].encode())
         self.st["counted"] = time.time()
 
     @staticmethod
