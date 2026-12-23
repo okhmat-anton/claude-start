@@ -6,9 +6,11 @@
 
 ## Скиллы
 
+- [skills/daily-sync/SKILL.md] — Раз в день, перед первой задачей — что нового в общей базе подходит проекту (any)
 - [skills/improve-sweep/SKILL.md] — Прогон базы улучшений по проекту — подбор по стеку и рейтингу, применимость по коду, кнопки владельцу, vote, принятые — по уровню, оценка после результата (any)
 - [skills/jobs-review/SKILL.md] — Взгляд Джобса — ревью готового интерфейса субагентом «вижу впервые» с планкой Apple: стенд, кадры и клики в Chrome без окна (look.js), итог владельцу в Chrome (any)
-- [skills/knowledge-gc/SKILL.md] — Ежемесячная уборка базы знаний по отчёту knowledge.py gc — дубли, длинные, неприменяемые, кандидаты в зрелые, синхронизация клона (any)
+- [skills/knowledge-gc/SKILL.md] — Ежемесячная уборка базы по отчёту knowledge.py gc — дубли, длинные, неприменяемые, кандидаты в зрелые, повторы из проектов — в общие (any)
+- [skills/knowledge-sync/SKILL.md] — Опыт проекта — в общую базу; обобщить, положить в папку базы, назвать «зачем» (any)
 - [skills/pdf-report/SKILL.md] — Оформленный PDF из markdown по набору GET /api/pdf-kit планировщика; отчёт по ресёрчу, документ инвестору; графики SVG, картинки, Chrome, проверка растром (node, any)
 - [skills/product-idea-review/SKILL.md] — Доработка сырой продуктовой идеи до концепции — рынок с датами, требования, экономика единицы, фазы с воротами, риски, решения в DECISIONS.md (any)
 - [skills/reddit-research/SKILL.md] — Reddit закрыт для WebSearch/curl, но открыт настоящему Chrome без окна — скрипт reddit.js (list / search / thread), атрибуты компонентов, догрузка комментариев (any)
@@ -16,6 +18,7 @@
 - [skills/spec-check/SKILL.md] — Проверка по ТЗ перед «готово»: пункты с доказательствами, поля и кнопки через look.js, объекты на картинках и в видео, опись и вопросы при копировании (any)
 - [skills/spec-write/SKILL.md] — Техзадание: сценарий, пункты с источником, этапы с показом на стенде; проход по пунктам с очередью tz.js, слепые читатели, рецензент простоты, вопросы по одному (any)
 - [skills/standard-stack/SKILL.md] — Единый стандарт стека, архитектуры MVC, команд make run/test/lint/build/update, именования, git и деплоя; вопросы-стандарты в /start не задаются (any)
+- [skills/start/SKILL.md] — /start — развернуть или обновить систему самообучения проекта по главному протоколу (any)
 - [skills/style-base/SKILL.md] — База стиля владельца — правила вкуса из его ответов (интерфейс, выбор решений, работа агента, тексты); читать до вопроса, дописывать после ответа (any)
 - [skills/task-log/SKILL.md] — Ход задач — каждая задача с правками ведётся в планировщике: запись после уровня, этапы по шагам цикла, закрытие с итогом; нет ключа — спросить у владельца (any)
 - [skills/task-tier/SKILL.md] — Уровень задачи — из промта или кнопкой; глубина ревью и уроков; в средней и сложной — возражение и «Готово, когда…» до начала (any)
@@ -164,7 +167,6 @@
 - [lessons/judge-requirements-per-lane.md] — Цикл промт→судья: требования судье — из промта каждой линии (такты рэпа, слова EDM), автопроверки без тегов; иначе судья штрафует правила самого промта (llm; from video-blade-2, gym-bro-3)
 - [lessons/judge-rules-interact.md] [candidate] — Советы судьи из цикла промт→судья — в протокол только после сверки с действующими правилами и моделью данных, затем круг на тех же образцах (llm; from video-blade-2)
 - [lessons/judge-score-near-bar-is-a-range.md] [candidate] — Оценка судьи в трёх баллах от планки — диапазон по 2–3 прогонам, а не «прошёл / упал»; сверяй с кодом до правки (llm; from gym-bro-3)
-- [lessons/knowledge-clone-autostash-conflict.md] [candidate] — Незакоммиченная правка в клоне базы знаний (style-base) при следующем pull — конфликт автостэша: слить обе стороны, stash drop, правила коммитить в конце задачи (any; from tech)
 - [lessons/label-claims-need-arithmetic.md] [candidate] — Метка «популярный/выгодный» и слово «выгоднее» — только после арифметики цены за единицу против соседних вариантов (any; from video-blade-2)
 - [lessons/layout-on-real-agent-data.md] [candidate] — Экран-справочник проверять на настоящем выводе агента; длинные поля — карточками со сворачиванием (web-ui; from planning)
 - [lessons/limit-rounds-down-in-person-units.md] [candidate] — Предел (потолок врача, лимит) округляется вниз до шага снаряда, в единицах человека; округление «половина вверх» нарушает предел (python, calculator, units; from gym-bro-3)
@@ -247,6 +249,7 @@
 - [lessons/provider-result-by-media-type.md] [candidate] — Результат задачи поставщика разбирать по типу носителя (картинки, звук, видео отдельными списками), не по расширениям картинок — иначе mp4 теряется (kie-ai, python; from video-blade-2)
 - [lessons/public-api-cache-hides-fresh-edits.md] [candidate] — Кэш публичного API (max-age) на редактируемом объекте выглядит как поломка синхронизации: no-cache для того, что правят и сразу шлют ссылкой; кэш — справочникам (fastapi; from video-blade-2)
 - [lessons/published-model-id-is-order-id.md] [candidate] — Страница модели даёт тот id, которым её реально заказывают: незнакомый id сервис молча меняет на модель по умолчанию — проверь каждый публикуемый id (any; from video-blade-2)
+- [lessons/pull-autostash-conflict.md] [candidate] — Незакоммиченная правка при git pull --autostash — в файле маркеры конфликта, своя правка в stash; слить обе стороны, проверить маркеры, потом stash drop (any; from tech)
 - [lessons/pulldown-over-scroll-touch.md] [candidate] — Потянуть вниз шторку поверх прокрутки — касания с preventDefault только когда жест наш; pointer-жест браузер отменит pointercancel (vue, web-ui; from babber-music)
 - [lessons/pydantic-patch-nested-exclude-unset.md] [candidate] — PATCH через model_dump(exclude_unset=True) срезает незаданные поля и во вложенных моделях — в базу пишется null вместо умолчаний; include=model_fields_set (fastapi; from video-blade-2)
 - [lessons/pytest-one-run-per-test-db.md] [candidate] — Два прогона pytest против одной тестовой базы чистят таблицы друг у друга — один прогон за раз или своя база (python; from babber-music)

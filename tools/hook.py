@@ -5,13 +5,16 @@
                  уровень задачи назван в промте — записать; не назван, а промт похож на задачу — записать
                  «простая» по умолчанию и напомнить перепроверить (не простая — предложить кнопками)
   tool           PreToolUse (все инструменты) — нейронка слабее минимального уровня проекта стоит и ждёт кнопку
-                 владельца: до неё проходит только сам вопрос; Bash — ещё и уроки по шаблону команды
+                 владельца: до неё проходит только сам вопрос; папка базы на подключённом компьютере: программы — в
+                 черновике, git не нужен; записки обмена этой сессии; Bash — ещё и уроки по шаблону команды
   command        PreToolUse(Bash) — только уроки по шаблону команды (старая подписка, до повторного install.sh)
   ask            PostToolUse(AskUserQuestion) — записать уровень задачи, выбранный кнопками, и ответ на вопрос
                  «Нейронка» (продолжить на слабой нейронке или нет)
-  session-start  SessionStart — размер CLAUDE.md, неразобранные поправки, кандидаты в LESSONS.md, уровень задачи,
-                 улучшения из базы, не решённые в проекте; запомнить нейронку сессии
-  stop           Stop — напомнить про retro, если правок много, а ретро не было (не в простой и средней задаче)
+  session-start  SessionStart — обмен базы с планировщиком и что он принёс этой сессии (не подключён — раз в день об
+                 этом); размер CLAUDE.md, неразобранные поправки, кандидаты в LESSONS.md, уровень задачи, улучшения из
+                 базы, не решённые в проекте; запомнить нейронку сессии
+  stop           Stop — обмен базы и его записки; напомнить про retro, если правок много, а ретро не было (не в
+                 простой и средней задаче)
 
 Уровень задачи (простая / средняя / сложная) лежит в ~/.claude/task-tier/<session_id>.json — правило владельца
 (11.10.2026): глубину ревью, упрощения и уроков выбирает он, словом в промте или кнопками до начала работы.
@@ -23,15 +26,21 @@
 лежит в ~/.claude/model-gate/<session_id>.json и действует на всю сессию этой нейронки: вопрос задаётся один раз
 (владелец, 01.12.2026 — новые задачи и отчёты помощников переспрашивали трижды за задачу); сменилась нейронка — снова.
 
+База живёт в планировщике, компьютер обменивается с ним программой tools/sync.py (модуль sync рядом с этим файлом).
+Её нет, она сломана или компьютер не подключён — хук работает как без неё.
+
 Сбой самого хука работу не блокирует: любая ошибка внутри — тихий выход 0.
 """
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
+import functools
 import json
 import os
 import re
 import sys
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -47,7 +56,7 @@ CORRECTION_MARKERS = re.compile(
 )
 
 
-HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n.*?\n\1\s*$", re.S | re.M)
+HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?([^\n]*)\n.*?\n\1\s*$", re.S | re.M)
 
 # --------------------------------------------------------------------------- уровень задачи
 
@@ -132,7 +141,8 @@ def save_tier(session: str, tier: str, source: str, project: str) -> None:
 # Средняя и сложная задача начинается с возражения и одного вопроса: делать, писать техзадание, заменить или стоп
 # (правила владельца, 13.11 и 22.12.2026). Подробности — в навыке: строка уходит в контекст каждой такой задачи.
 START_STEP = (
-    " Начало (skill task-tier, раздел 2.1), до плана и первой правки: «Работаю вместе с вами» или «Работаю сам» и почему; "
+    f" Сначала поищи, что уже знаем: python3 {kb.ROOT}/tools/knowledge.py find \"два-три слова задачи\" — общее, все проекты "
+    "и память. Начало (skill task-tier, раздел 2.1), до плана и первой правки: «Работаю вместе с вами» или «Работаю сам» и почему; "
     "до четырёх строк — как понял и зачем, самое сильное «против», задача лучше к той же цели, где сломается; один вопрос "
     "кнопками, заголовок «Начинаем»: «Делаем» / «Сначала техзадание» / «Берём замену» / «Стоп» — и жди. Возразить нечего — "
     "так и скажи и спроси только «Техзадание» (skill spec-write: средняя — малое, сложная — полное). Не нужно, если это "
@@ -351,6 +361,239 @@ def strip_heredocs(cmd: str) -> str:
     return HEREDOC.sub("<<heredoc>", cmd)
 
 
+# --------------------------------------------------------------------------- обмен базы с планировщиком
+
+CONNECT = ("https://plan.akm-technologies.org/claude-start.html → «Подключить» → «Компьютер», скопировать команду и "
+           "вставить её в Терминал, не в чат")
+NOT_CONNECTED = (
+    "База переехала в планировщик, а этот компьютер к нему не подключён: новое не приходит, уроки отсюда не уходят. "
+    f"Скажи владельцу одной строкой: «База переехала в планировщик, подключите компьютер со страницы» — {CONNECT}. "
+    "Работу это не останавливает."
+)
+BROKEN = (
+    "Обмен базы с планировщиком на этом компьютере не работает ({why}): новое не приходит, уроки и правки отсюда не "
+    f"уходят. Скажи владельцу одной строкой: подключить компьютер заново — {CONNECT}. Работу это не останавливает."
+)
+DRAFT_FIRST = (
+    "{rel} — программа базы, правь в черновике: sync.py draft. Команда python3 {base}/tools/sync.py draft напечатает папку "
+    "черновика; поправь и проверь там, потом python3 {base}/tools/sync.py offer --gives \"что изменится\" --why \"зачем\" "
+    "--checked \"чем проверено\". Правку прямо в папке базы обмен вернёт к принятой."
+)
+NO_GIT = (
+    "База обменивается сама, отправлять и скачивать её не нужно. Правку отдаёт sync.py why: python3 {base}/tools/sync.py "
+    "why \"зачем\". Команда не выполнена — повтори её без git {subs}."
+)
+AFTER_NOTES = "Это записки базы знаний. Ответ владельцу уже ушёл — не повторяй его; сделай, что в них сказано."
+
+EDITORS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+# «restore» и «switch» — новые имена «checkout», «revert» и «cherry-pick» — тоже коммит
+GIT_STOPPED = frozenset("pull push commit merge rebase reset checkout clean stash restore switch revert cherry-pick".split())
+GIT_READS = frozenset("log show diff status blame grep ls-files rev-parse rev-list branch remote config describe".split())
+BASE_SIGN = re.compile(r"knowledge-repo|\.claude/skills")  # навыки в ~/.claude/skills — ссылки в папку базы
+_OPERATORS = "();<>|&\n"
+_WRAPPERS = frozenset("sudo env time command nohup exec then do else elif if while until ! { timeout gtimeout nice".split())
+_RUNNERS = frozenset("node bash sh zsh".split())
+_READERS = frozenset("cat head tail less more ls wc grep egrep rg find stat file diff cmp cd echo printf pwd tree sort uniq cut "
+                     "tr jq awk sed test [ true false which type du open date basename dirname realpath readlink make".split())
+_KB_READS = frozenset("find titles news match show lint index stats improvements gc".split())  # команды knowledge.py
+
+
+@functools.lru_cache(maxsize=None)
+def exchange() -> tuple:
+    """(программа обмена, "") на подключённом компьютере; иначе (None, что с ней не так), "" — просто не подключён."""
+    try:
+        import sync
+        return (sync, "") if sync.connected() and sync.KB else (None, "")
+    except (Exception, SystemExit) as ex:  # noqa: BLE001 — сломанная программа обмена не должна ронять работу
+        return None, f"{type(ex).__name__}: {ex}"
+
+
+def call_exchange(name: str, *args):
+    """Вызвать функцию программы обмена; не подключены или упала — None."""
+    program, _ = exchange()
+    if not program:
+        return None
+    try:
+        with contextlib.redirect_stdout(sys.stderr):  # вывод хука — JSON или слова агенту, чужая строка его испортит
+            return getattr(program, name)(*args)
+    except (Exception, SystemExit) as ex:  # noqa: BLE001
+        print(f"knowledge hook: обмен, {name}: {ex}", file=sys.stderr)
+        return None
+
+
+def exchange_says(event: str, inp: dict, *args) -> str:
+    """Слова обмена этой сессии на событие begin / tick / end; сказать нечего — пустая строка."""
+    return str(call_exchange(event, str(inp.get("session_id", "")), str(inp.get("cwd") or ""), *args) or "").strip()
+
+
+def connection_note() -> str:
+    """Раз в день на компьютер: он не подключён или обмен сломан. Подключён, сегодня уже сказано или обмен отключили
+    нарочно (папка exchange-off: README, «Как вернуться на GitHub») — ""."""
+    program, why = exchange()
+    if program or (kb.EXCHANGE.parent / "exchange-off").exists():
+        return ""
+    mark, today = SHOWN_DIR / "connect-note.txt", dt.date.today().isoformat()
+    try:
+        if mark.read_text(encoding="utf-8") == today:
+            return ""
+    except OSError:
+        pass
+    try:
+        mark.parent.mkdir(parents=True, exist_ok=True)
+        mark.write_text(today, encoding="utf-8")
+    except OSError:
+        pass
+    return BROKEN.format(why=why) if why and (kb.EXCHANGE / "key.json").exists() else NOT_CONNECTED
+
+
+def in_base(path: str, base: str) -> str:
+    """Путь внутри папки базы («knowledge/lessons/x.md»; «.» — она сама); снаружи — ""."""
+    rel = os.path.relpath(os.path.realpath(path), base)
+    return "" if rel == ".." or rel.startswith("../") else rel
+
+
+def shell_steps(cmd: str, cwd: str) -> list[tuple[str, list[str], list[str]]]:
+    """Простые команды строки Bash: (папка, слова, куда пишет перенаправление). cd, скобки и переменные учтены; строка
+    не разобралась (не закрыта кавычка) — пустой список."""
+    import shlex  # нужен только командам про папку базы
+    text, tokens = HEREDOC.sub(r"\2\n", cmd).replace("\\\n", " "), []  # тело heredoc — не команды, конец его строки — команды
+    for attempt in (text, re.sub(r"(?m)(?:^|\s)#.*$", "", text)):  # апостроф в комментарии — не кавычка
+        lex = shlex.shlex(attempt, posix=True, punctuation_chars=_OPERATORS)
+        lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
+        try:
+            tokens = list(lex)
+            break
+        except ValueError:
+            continue
+    steps: list[tuple[str, list[str], list[str]]] = []
+    here, outer, env = cwd, [], {"HOME": str(Path.home())}
+    words: list[str] = []
+    writes: list[str] = []
+    redirect = ""
+
+    def close() -> None:
+        nonlocal here, words, writes, redirect
+        names = words[1:] if words[:1] == ["export"] else words
+        if names and all(re.match(r"\w+=", w) for w in names):
+            env.update((k, os.path.expanduser(v)) for k, _, v in (w.partition("=") for w in names))
+        elif words[:1] == ["cd"]:
+            to = [w for w in words[1:] if not w.startswith("-")]
+            here = os.path.join(here, to[0]) if to else here if len(words) > 1 else env["HOME"]
+        elif words or writes:
+            steps.append((here, words, writes))
+        words, writes, redirect = [], [], ""
+
+    for tok in tokens:
+        if tok and not tok.strip(_OPERATORS):
+            for ch in tok:
+                if ch in "<>":
+                    redirect = ch
+                elif not (ch in "&|" and redirect):  # «>&», «>|» — части перенаправления, а не конец команды
+                    close()
+                    if ch == "(":
+                        outer.append(here)
+                    elif ch == ")" and outer:
+                        here = outer.pop()
+            continue
+        word = os.path.expanduser(re.sub(r"\$\{?(\w+)\}?", lambda m: env.get(m[1], m[0]), tok))
+        if redirect:
+            if redirect == ">" and not word.isdigit() and word != "-":  # «2>&1» — не файл
+                writes.append(word)
+            redirect = ""
+        else:
+            words.append(word)
+    close()
+    return steps
+
+
+def git_step(words: list[str], here: str) -> tuple[str, str]:
+    """(подкоманда git, папка, где она сработает); команда не git — ("", "")."""
+    i = 0
+    while i < len(words) and (words[i] in _WRAPPERS or re.match(r"\w+=", words[i])
+                              or (i and re.fullmatch(r"-\S*|\d+[smh]?", words[i]))):
+        i += 1
+    if i >= len(words) or os.path.basename(words[i]) != "git":
+        return "", ""
+    i += 1
+    while i < len(words) and words[i].startswith("-"):
+        name, eq, value = words[i].partition("=")
+        if name in ("-C", "-c", "--git-dir", "--work-tree") and not eq:
+            i += 1
+            value = words[i] if i < len(words) else ""
+        if name in ("-C", "--git-dir", "--work-tree"):
+            here = os.path.join(here, value)
+        i += 1
+    return (words[i] if i < len(words) else ""), here
+
+
+def writes_base(step: tuple[str, list[str], list[str]], base: str) -> bool:
+    """Могла ли команда поменять файлы базы: чтение, поиск и запуск программ базы — нет; в чём не уверен — да."""
+    here, words, writes = step
+    if any(in_base(os.path.join(here, w), base) for w in writes):
+        return True
+    if not words:
+        return False
+    name, args = os.path.basename(words[0]), words[1:]
+    if name in _RUNNERS or name.startswith("python"):  # первый аргумент — программа, которую запускают, а не цель
+        script = next((a for a in args if not a.startswith("-")), "")
+        tool, rest = os.path.basename(script), args[args.index(script) + 1:] if script else args
+        if tool == "knowledge.py":
+            return not rest or rest[0] not in _KB_READS
+        if tool in ("sync.py", "evals.py"):
+            return False
+        args = rest if "/" in script and "-c" not in args and "-e" not in args else args
+    elif git_step(words, here)[0]:
+        sub, here = git_step(words, here)
+        return bool(in_base(here, base)) and sub not in GIT_READS
+    elif name in _READERS:
+        edits = r"-\w*i|--in-place" if name == "sed" else r"-(?:delete|exec|execdir|ok)" if name == "find" else r"(?!)"
+        return any(re.match(edits, a) for a in args) and any(in_base(os.path.join(here, a), base) for a in (".", *args))
+    return bool(in_base(here, base)) or any(BASE_SIGN.search(a) or in_base(os.path.join(here, a), base) for a in args if "/" in a)
+
+
+def base_guard(inp: dict) -> str:
+    """Папка базы на подключённом компьютере: почему инструмент не проходит; "" — можно. Правку, которая проходит,
+    отмечает для обмена: ответ базы придёт той сессии, что правила."""
+    program, _ = exchange()
+    if not program:
+        return ""
+    base, session, cwd = str(program.KB), str(inp.get("session_id", "")), str(inp.get("cwd") or os.getcwd())
+    tool, tin = inp.get("tool_name"), inp.get("tool_input") or {}
+    if tool in EDITORS:
+        path = str(tin.get("file_path") or tin.get("notebook_path") or "")
+        if not path:
+            return ""
+        path = os.path.join(cwd, os.path.expanduser(path))
+        rel = in_base(path, base)
+        if rel and call_exchange("is_program", rel):
+            return DRAFT_FIRST.format(rel=rel, base=base)
+        call_exchange("touch", session, cwd, path)
+        return ""
+    cmd = str(tin.get("command") or "") if tool == "Bash" else ""
+    if not cmd or not (BASE_SIGN.search(cmd) or base in cmd or in_base(cwd, base)):
+        return ""
+    steps = shell_steps(cmd, cwd)
+    subs = [sub for sub, where in (git_step(words, here) for here, words, _ in steps) if sub in GIT_STOPPED and in_base(where, base)]
+    if subs:
+        return NO_GIT.format(base=base, subs=", ".join(dict.fromkeys(subs)))
+    inside = "".join(m.group(0) for m in HEREDOC.finditer(cmd))  # скрипт, который пишет в базу, стоит в самом heredoc
+    if not steps or BASE_SIGN.search(inside) or any(writes_base(s, base) for s in steps):
+        call_exchange("touch", session, cwd, "*")
+    return ""
+
+
+def fresh_notes(session: str, text: str) -> str:
+    """Записка, которой эта сессия в конце ответа ещё не видела: повтор той же самой не должен держать агента по кругу."""
+    if not text:
+        return ""
+    f, shown = shown_set(session)
+    key = f"note:{zlib.crc32(text.encode('utf-8'))}"
+    if key in shown:
+        return ""
+    save_shown(f, shown, [key])
+    return text
+
+
 def read_input() -> dict:
     try:
         raw = sys.stdin.read()
@@ -404,12 +647,16 @@ def shown_set(session: str) -> tuple[Path, set[str]]:
         return f, set()
 
 
-def remember_shown(f: Path, shown: set[str], names: list[str], project: str) -> None:
+def save_shown(f: Path, shown: set[str], names: list[str]) -> None:
     shown.update(names)
     try:
         f.write_text(json.dumps(sorted(shown)), encoding="utf-8")
     except OSError:
         pass
+
+
+def remember_shown(f: Path, shown: set[str], names: list[str], project: str) -> None:
+    save_shown(f, shown, names)
     try:
         kb.record_usage(names, "shown", project)
     except OSError:
@@ -456,30 +703,43 @@ def on_prompt(inp: dict) -> None:
     remember_shown(f, shown, [u.name for u, _, _ in res], project)
 
 
-def on_command(inp: dict) -> None:
+def command_hint(inp: dict) -> str:
+    """Уроки базы по шаблону команды Bash; нет подходящих — ""."""
     if inp.get("tool_name") != "Bash":
-        return
+        return ""
     cmd = strip_heredocs(str((inp.get("tool_input") or {}).get("command") or ""))
     if not cmd or len(cmd) > 1500:  # длинная команда — это запись файла, не действие
-        return
+        return ""
     root, project, stack = project_of(inp.get("cwd", ""))
     f, shown = shown_set(str(inp.get("session_id", "")))
     res = kb.match(command=cmd, stack=stack, limit=2, threshold=4, exclude=shown, use_keywords=False)
     if not res:
-        return
-    text = "Из базы знаний, по этой команде:\n" + "\n".join(kb.render_hint(u, full=False, max_lines=14) for u, _, _ in res)
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}, ensure_ascii=False))
+        return ""
     remember_shown(f, shown, [u.name for u, _, _ in res], project)
+    return "Из базы знаний, по этой команде:\n" + "\n".join(kb.render_hint(u, full=False, max_lines=14) for u, _, _ in res)
+
+
+def _pre_tool(**out: str) -> None:
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", **out}}, ensure_ascii=False))
+
+
+def on_command(inp: dict) -> None:
+    hint = command_hint(inp)
+    if hint:
+        _pre_tool(additionalContext=hint)
 
 
 def on_tool(inp: dict) -> None:
-    """PreToolUse на все инструменты: сначала минимальный уровень нейронки, для Bash — ещё и уроки по команде."""
-    reason = gate_reason(inp)
+    """PreToolUse на все инструменты: минимальный уровень нейронки, папка базы, записки обмена; для Bash — ещё и уроки."""
+    reason = gate_reason(inp) or base_guard(inp)
     if reason:
-        out = {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}
-        print(json.dumps({"hookSpecificOutput": out}, ensure_ascii=False))
+        _pre_tool(permissionDecision="deny", permissionDecisionReason=reason)
         return
-    on_command(inp)
+    # записки — самой сессии: помощник их прочтёт и унесёт с собой
+    notes = "" if inp.get("agent_id") else exchange_says("tick", inp)
+    text = "\n\n".join(t for t in (notes, command_hint(inp)) if t)
+    if text:
+        _pre_tool(additionalContext=text)
 
 
 def _answers(tool_response) -> list[tuple[str, str]]:
@@ -516,8 +776,8 @@ def on_ask(inp: dict) -> None:
 
 
 def _tool_hook_installed() -> bool:
-    """Подписка `hook.py tool` (PreToolUse на все инструменты) есть в ~/.claude/settings.json. Клон базы обновляется
-    через git pull, а подписки ставит install.sh — на втором компьютере владельца они отстают. Не прочитали — True."""
+    """Подписка `hook.py tool` (PreToolUse на все инструменты) есть в ~/.claude/settings.json: подписки ставит
+    install.sh, и файлы базы могут обновиться раньше него. Не прочитали — True."""
     try:
         hooks = json.loads((Path.home() / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {})
         return any(str(h.get("command", "")).endswith("hook.py\" tool")
@@ -528,7 +788,10 @@ def _tool_hook_installed() -> bool:
 
 def on_session_start(inp: dict) -> None:
     root, project, stack = project_of(inp.get("cwd", ""))
-    notes: list[str] = []
+    words = exchange_says("begin", inp, 3.0)  # до всего остального: свежее из планировщика — уже в файлах базы
+    if words:
+        print(words)
+    notes: list[str] = [n for n in (connection_note(),) if n]
     session = str(inp.get("session_id", ""))
     minimum = min_model_of(inp)
     if inp.get("model") and minimum:  # до первого запроса в журнале сессии нейронки ещё нет — запомнить отсюда
@@ -588,25 +851,24 @@ def _iter_tool_uses(transcript: Path):
         return
 
 
-def on_stop(inp: dict) -> None:
-    if inp.get("stop_hook_active"):
-        return
+def retro_reason(inp: dict) -> str:
+    """Просьба прогнать retro — один раз за сессию, если правок много, а его не было; иначе ""."""
     root, _, _ = project_of(inp.get("cwd", ""))
     if not (root / "LESSONS.md").exists():
-        return
+        return ""
     session = str(inp.get("session_id") or "nosession")
     if load_tier(session).get("tier") in ("simple", "medium"):
-        return  # по уровню задачи уроки не пишутся — напоминать про retro нечего
+        return ""  # по уровню задачи уроки не пишутся — напоминать про retro нечего
     marker = root / ".claude" / f".retro-prompted-{session}"
     if marker.exists():
-        return
+        return ""
     transcript = Path(str(inp.get("transcript_path") or ""))
     if not transcript.exists():
-        return
+        return ""
     edits, files, retro_done = 0, set(), False
     journal = ("LESSONS.md", "simplify-memory.md", "DECISIONS.md")
     for name, tin in _iter_tool_uses(transcript):
-        if name in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+        if name in EDITORS:
             fp = str(tin.get("file_path") or tin.get("notebook_path") or "")
             if any(fp.endswith(j) for j in journal):
                 retro_done = True
@@ -618,19 +880,26 @@ def on_stop(inp: dict) -> None:
         elif name == "Bash" and "knowledge.py hit" in str(tin.get("command") or ""):
             retro_done = True
     if retro_done or edits < RETRO_MIN_EDITS:
-        return
+        return ""
     try:
         marker.parent.mkdir(exist_ok=True)
         marker.write_text(dt.datetime.now().isoformat(), encoding="utf-8")
     except OSError:
         pass
-    reason = (
+    return (
         f"Контроль самообучения: в сессии {edits} правок в {len(files)} файлах, а retro не запускалось. "
         "Прогони skill retro (три вопроса: что пошло не так; что вышло быстрее ожидаемого и почему; "
         "где владелец поправил — см. .claude/corrections.log). Урок есть — запиши и отправь кандидатом в базу знаний; "
         "уроков нет — скажи это одной строкой и завершай."
     )
-    print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+
+
+def on_stop(inp: dict) -> None:
+    notes = fresh_notes(str(inp.get("session_id", "")), exchange_says("end", inp))  # обмен — в конце каждого ответа
+    retro = "" if inp.get("stop_hook_active") else retro_reason(inp)
+    reason = "\n\n".join(t for t in (notes and f"{notes}\n\n{AFTER_NOTES}", retro) if t)
+    if reason:
+        print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
 
 
 def main() -> int:

@@ -2,6 +2,10 @@
 
 Одна единица = одна ситуация, в которой её надо вспомнить, + одно действие. Не статья.
 
+Правка уходит сама: поправил файл в папке базы — назови «зачем», `python3 tools/sync.py why "зачем"`; git не нужен. **В архив** — сотри
+файл единицы и её кейсы в `evals/cases.json`: текст уйдёт в архив планировщика, оттуда он находится поиском и возвращается.
+Компьютер не подключён (`python3 tools/sync.py status`) — ничего не стирай. Программы правят в черновике — `README.md`.
+
 ## Урок (`lessons/<name>.md`)
 
 ```markdown
@@ -9,7 +13,7 @@
 name: stale-server-process            # = имя файла, kebab-case
 description: Сервер на порту — не тот, что ты думаешь: lsof + время старта воркера против времени правок  # ≤160 символов, это строка INDEX
 stack: [python, docker]               # any | python | fastapi | vue | nuxt | node | flutter | pymunk | ffmpeg | kie-ai | docker | selenium | llm | web-ui
-status: mature                        # candidate — замечен в одном проекте; mature — в двух и более; archived — не показывается
+status: mature                        # candidate — замечен в одном проекте; mature — в двух и более
 created: 2026-08-24
 seen_in: [3d-printer, planning]       # проекты, где урок всплывал; зрелость считается по этому списку
 triggers:
@@ -41,11 +45,12 @@ triggers:
 ## Жизненный цикл
 
 1. `retro` в проекте находит урок → пишет в LESSONS.md проекта **и сразу** создаёт кандидата здесь
-   (`knowledge.py new`), с `seen_in: [проект]`.
+   (`knowledge.py new`), с `seen_in: [проект]`. До этого — `knowledge.py find "два-три слова"`: есть такой — дописать в него.
 2. Другой проект наткнулся на то же → `knowledge-sync` добавляет его в `seen_in`; два проекта → `status: mature`.
 3. Хуки показывают урок → `usage.json.shown` растёт. Агент применил → `knowledge.py hit <name>` → `applied`.
 4. `knowledge-gc` раз в месяц: показан много раз и не применён ни разу → переформулировать или в архив;
-   не показан за 90 дней → мёртвые триггеры; пересечение триггеров → слить.
+   не показан за 90 дней → мёртвые триггеры; пересечение триггеров → слить; один и тот же урок в двух и больше проектах
+   (`knowledge.py titles`) → сюда, проекты — в `seen_in`.
 
 ## Улучшение (`improvements/<name>.md`)
 
@@ -60,7 +65,7 @@ name: new-feature-visible-before-data   # = имя файла, kebab-case
 description: Новая возможность видна до первых данных …   # ≤160 символов, это строка INDEX — само предложение одной фразой
 kind: solution                           # solution — решение задачи; module — модуль, где шла работа; code — код
 stack: [web-ui]
-status: candidate                        # candidate — принято в одном проекте; mature — в двух и более; archived — не предлагается
+status: candidate                        # candidate — принято в одном проекте; mature — в двух и более
 created: 2026-10-21
 seen_in: [video-blade-2]                 # проекты, где улучшение принято; дописывает knowledge.py vote на accepted
 benefit: 4                               # оценка выгоды агентом, 1–5, при создании

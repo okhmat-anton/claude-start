@@ -1,52 +1,100 @@
 #!/bin/bash
-# Подключает глобальные хуки и скиллы базы знаний к ~/.claude. Идемпотентно.
+# Подключает глобальные хуки и скиллы базы знаний к ~/.claude. Повторный запуск ничего не портит.
+#   install.sh           рассказывает, что сделано
+#   install.sh --quiet   на успехе молчит; ошибка — в stderr, код выхода не 0
 set -euo pipefail
 KB="$(cd "$(dirname "$0")/.." && pwd)"
-SETTINGS="$HOME/.claude/settings.json"
-mkdir -p "$HOME/.claude/skills"
+QUIET=""
+if [ "${1:-}" = "--quiet" ]; then QUIET=1; fi
 
-KB="$KB" SETTINGS="$SETTINGS" python3 - <<'PY'
-import json, os
-kb, path = os.environ["KB"], os.environ["SETTINGS"]
+KB="$KB" QUIET="$QUIET" python3 - <<'PY'
+import json, os, sys, tempfile
+
+kb, claude = os.environ["KB"], os.path.expanduser("~/.claude")
+say = (lambda _: None) if os.environ["QUIET"] else print
+base, links = os.path.join(kb, "knowledge", "skills"), os.path.join(claude, "skills")
 hook = lambda ev: f'python3 "{kb}/tools/hook.py" {ev}'
-want = {
+WANT = {
     "UserPromptSubmit": (None, hook("prompt"), 10),
-    "PreToolUse": ("*", hook("tool"), 10),  # все инструменты: минимальный уровень нейронки; Bash — ещё и уроки
+    "PreToolUse": ("*", hook("tool"), 10),  # все инструменты: уровень нейронки, папка базы, записки обмена; Bash — ещё и уроки
     "PostToolUse": ("AskUserQuestion", hook("ask"), 10),
     "SessionStart": (None, hook("session-start"), 10),
     "Stop": (None, hook("stop"), 15),
 }
-data = {}
-if os.path.exists(path):
+
+
+def is_global(name):
+    try:
+        with open(os.path.join(base, name, "SKILL.md"), encoding="utf-8") as fh:
+            head = fh.read().split("\n---", 1)[0]
+        return "\nscope: global" in head
+    except OSError:
+        return False
+
+
+# Папка базы неполная (обмен прерван, стёрт файл) — не трогаем ничего: пропавший hook.py запретил бы любое действие
+# во всех сессиях, а пустой список навыков снял бы все ссылки.
+wanted = sorted(name for name in (os.listdir(base) if os.path.isdir(base) else []) if is_global(name))
+if not wanted or not os.path.isfile(os.path.join(kb, "tools", "hook.py")):
+    sys.exit(f"папка базы неполная: {kb} — нет tools/hook.py или общих навыков; ничего не менял")
+
+os.makedirs(links, exist_ok=True)
+path = os.path.realpath(os.path.join(claude, "settings.json"))  # настройки бывают ссылкой: подменяем то, на что она ведёт
+try:
     with open(path, encoding="utf-8") as fh:
-        data = json.load(fh)
-hooks = data.setdefault("hooks", {})
-changed = 0
-for event, (matcher, cmd, timeout) in want.items():
-    entries = hooks.setdefault(event, [])
-    # убрать старые версии этого же хука (другой путь клона), оставить чужие
-    for e in entries:
-        e["hooks"] = [h for h in e.get("hooks", []) if "tools/hook.py" not in h.get("command", "") or h["command"] == cmd]
-    entries[:] = [e for e in entries if e.get("hooks")]
-    if any(h.get("command") == cmd for e in entries for h in e.get("hooks", [])):
+        text = fh.read()
+except FileNotFoundError:
+    text = ""
+try:
+    data = json.loads(text) if text.strip() else {}
+    hooks = data.setdefault("hooks", {})
+    added = 0
+    for event, (matcher, cmd, timeout) in WANT.items():
+        entries = hooks.setdefault(event, [])
+        # убрать старые версии этого же хука (другой путь базы), оставить чужие
+        for e in entries:
+            e["hooks"] = [h for h in e.get("hooks", []) if "tools/hook.py" not in h.get("command", "") or h["command"] == cmd]
+        entries[:] = [e for e in entries if e.get("hooks")]
+        if any(h.get("command") == cmd for e in entries for h in e["hooks"]):
+            continue
+        entries.append({"hooks": [{"type": "command", "command": cmd, "timeout": timeout}], **({"matcher": matcher} if matcher else {})})
+        added += 1
+except (ValueError, AttributeError, TypeError) as ex:
+    sys.exit(f"{path} не разобрать ({ex}) — хуки не подключены, файл не тронут")
+if not text.strip() or json.loads(text) != data:
+    # подмена, а не запись поверх: оборванная запись оставила бы все сессии без настроек
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), prefix=".settings.")
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
+    if text:
+        os.chmod(tmp, os.stat(path).st_mode & 0o777)
+    os.replace(tmp, path)
+say(f"hooks: добавлено {added}, всего событий подключено {len(WANT)} → {path}")
+
+troubles = []
+for name in wanted:
+    link, target = os.path.join(links, name), os.path.join(base, name)
+    if os.path.exists(link) and not os.path.islink(link):
+        troubles.append(f"навык {name}: в ~/.claude/skills лежит своя папка с этим именем, общий не подключён — переименуй её или убери")
         continue
-    entry = {"hooks": [{"type": "command", "command": cmd, "timeout": timeout}]}
-    if matcher:
-        entry["matcher"] = matcher
-    entries.append(entry)
-    changed += 1
-with open(path, "w", encoding="utf-8") as fh:
-    json.dump(data, fh, ensure_ascii=False, indent=2)
-    fh.write("\n")
-print(f"hooks: добавлено {changed}, всего событий подключено {len(want)} → {path}")
+    if not os.path.islink(link) or os.readlink(link) != target:
+        tmp = os.path.join(links, f".{name}.new")
+        if os.path.lexists(tmp):
+            os.unlink(tmp)
+        os.symlink(target, tmp)
+        os.replace(tmp, link)
+    say(f"skill (global): {name} → ~/.claude/skills/{name}")
+for name in sorted(os.listdir(links)):  # навыка в базе больше нет — убрать ссылку; чужие ссылки и папки не трогаем
+    link = os.path.join(links, name)
+    if os.path.islink(link) and name not in wanted and os.path.dirname(os.readlink(link)) in (base, os.path.realpath(base)):
+        os.unlink(link)
+        say(f"skill (global): {name} — в базе больше нет, ссылка убрана")
+if troubles:
+    sys.exit("\n".join(troubles))
 PY
 
-for skill in "$KB"/knowledge/skills/*/SKILL.md; do
-  dir="$(dirname "$skill")"; name="$(basename "$dir")"
-  if grep -q '^scope: global' "$skill"; then
-    ln -sfn "$dir" "$HOME/.claude/skills/$name"
-    echo "skill (global): $name → ~/.claude/skills/$name"
-  fi
-done
-python3 "$KB/tools/knowledge.py" lint >/dev/null && echo "lint: ок" || echo "lint: есть замечания — python3 tools/knowledge.py lint"
-echo "готово. Проверка: echo '{\"prompt\":\"файлы падают в корень репо, command not found\"}' | python3 $KB/tools/hook.py prompt"
+if [ -z "$QUIET" ]; then
+  python3 "$KB/tools/knowledge.py" lint >/dev/null && echo "lint: ок" || echo "lint: есть замечания — python3 tools/knowledge.py lint"
+  echo "готово. Проверка: echo '{\"prompt\":\"файлы падают в корень репо, command not found\"}' | python3 $KB/tools/hook.py prompt"
+fi
