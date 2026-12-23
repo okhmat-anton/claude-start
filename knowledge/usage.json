@@ -46,7 +46,7 @@
    "tech": 0,
    "video-blade-2": 0
   },
-  "shown": 43
+  "shown": 44
  },
  "agent-docs-route-guard": {
   "applied": 2,
@@ -113,7 +113,7 @@
    "video-blade-2": 2,
    "video-blade-test": 0
   },
-  "shown": 169
+  "shown": 173
  },
  "agent-shell-state": {
   "applied": 7,
@@ -145,7 +145,7 @@
    "video-blade-2": 5,
    "video-blade-test": 0
   },
-  "shown": 137
+  "shown": 139
  },
  "api-discovery": {
   "applied": 1,
@@ -187,7 +187,7 @@
    "gym-bro-3": 0,
    "planning": 0
   },
-  "shown": 18
+  "shown": 20
  },
  "app-update-required-gate": {
   "applied": 1,
@@ -254,7 +254,7 @@
    "video-blade-2": 7,
    "video-blade-test": 0
   },
-  "shown": 90
+  "shown": 91
  },
  "bisect-by-patched-page-copies": {
   "applied": 0,
@@ -351,7 +351,7 @@
    "video-blade-2": 10,
    "video-blade-test": 0
   },
-  "shown": 63
+  "shown": 66
  },
  "capacitor-ios-screen-in-chrome": {
   "applied": 1,
@@ -444,7 +444,7 @@
    "video-blade-2": 6,
    "video-blade-test": 0
   },
-  "shown": 99
+  "shown": 101
  },
  "complaint-history-mining": {
   "applied": 0,
@@ -470,7 +470,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 129
+  "shown": 131
  },
  "confirm-sheet-safe-action-under-finger": {
   "applied": 2,
@@ -687,7 +687,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 120
+  "shown": 121
  },
  "dialog-text-survives-close": {
   "applied": 2,
@@ -721,7 +721,7 @@
    "macbook-fix-keyboard": 0,
    "protoss-app": 0
   },
-  "shown": 26
+  "shown": 27
  },
  "doc-fragment-in-template-string": {
   "applied": 0,
@@ -744,7 +744,7 @@
    "planning": 0,
    "protoss-app": 0
   },
-  "shown": 47
+  "shown": 49
  },
  "empty-field-default-not-refusal": {
   "applied": 0,
@@ -954,7 +954,7 @@
    "planning": 0,
    "protoss-app": 0
   },
-  "shown": 80
+  "shown": 82
  },
  "freecad": {
   "applied": 0,
@@ -1064,7 +1064,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 69
+  "shown": 70
  },
  "headless-chrome-pdf": {
   "applied": 0,
@@ -1260,7 +1260,7 @@
    "protoss-app": 5,
    "tech": 1
   },
-  "shown": 33
+  "shown": 35
  },
  "label-claims-need-arithmetic": {
   "applied": 3,
@@ -1301,7 +1301,7 @@
    "protoss-app": 0,
    "training-3": 0
   },
-  "shown": 68
+  "shown": 69
  },
  "link-looks-like-link": {
   "applied": 1,
@@ -1492,7 +1492,7 @@
    "video-blade-2": 5,
    "video-blade-test": 0
   },
-  "shown": 87
+  "shown": 91
  },
  "look-both-viewports-share-session": {
   "applied": 1,
@@ -1541,7 +1541,7 @@
    "tech": 0,
    "video-blade-test": 0
   },
-  "shown": 25
+  "shown": 26
  },
  "mcp-server-client-quirks": {
   "applied": 0,
@@ -1707,13 +1707,13 @@
  },
  "music-icon-lookalike": {
   "applied": 0,
-  "last_shown": "2026-12-21",
+  "last_shown": "2026-12-22",
   "projects": {
    "babber-music": 0,
    "gym-bro-3": 0,
    "planning": 0
   },
-  "shown": 6
+  "shown": 7
  },
  "mvp-discipline": {
   "applied": 3,
@@ -1809,7 +1809,7 @@
    "planning": 1,
    "video-blade-2": 1
   },
-  "shown": 26
+  "shown": 27
  },
  "no-plan-states-at-every-money-entry": {
   "applied": 1,
@@ -1922,7 +1922,7 @@
  "paid-api-file-integrity": {
   "applied": 1,
   "last_applied": "2026-10-05",
-  "last_shown": "2026-12-21",
+  "last_shown": "2026-12-22",
   "projects": {
    "Opus-version": 0,
    "babber-music": 0,
@@ -1932,7 +1932,7 @@
    "src": 0,
    "video-blade-2": 1
   },
-  "shown": 15
+  "shown": 16
  },
  "paid-flow-generic-before-second-consumer": {
   "applied": 1,
@@ -2046,7 +2046,7 @@
    "protos-1": 0,
    "protoss-app": 4
   },
-  "shown": 95
+  "shown": 99
  },
  "pixel-server-event-dedup": {
   "applied": 0,
@@ -2097,7 +2097,7 @@
    "scratchpad": 0,
    "video-blade-2": 0
   },
-  "shown": 40
+  "shown": 41
  },
  "prompt-field-reaches-model-test": {
   "applied": 2,
@@ -2148,7 +2148,7 @@
    "todo": 0,
    "video-blade-2": 1
   },
-  "shown": 43
+  "shown": 44
  },
  "provider-result-by-media-type": {
   "applied": 0,
@@ -2172,6 +2172,14 @@
  "published-model-id-is-order-id": {
   "applied": 0,
   "last_shown": "2026-12-04",
+  "projects": {
+   "babber-music": 0
+  },
+  "shown": 1
+ },
+ "pull-autostash-conflict": {
+  "applied": 0,
+  "last_shown": "2026-12-22",
   "projects": {
    "babber-music": 0
   },
@@ -2228,7 +2236,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 49
+  "shown": 52
  },
  "python-selenium-agent-worker": {
   "applied": 0,
@@ -2328,7 +2336,7 @@
    "video-blade-2": 7,
    "video-blade-test": 0
   },
-  "shown": 81
+  "shown": 82
  },
  "render-before-model-eval": {
   "applied": 4,
@@ -2477,7 +2485,7 @@
    "video-blade-2": 8,
    "video-blade-test": 0
   },
-  "shown": 73
+  "shown": 74
  },
  "review-file-uploads": {
   "applied": 0,
@@ -2619,7 +2627,7 @@
    "tech": 0,
    "video-blade-2": 1
   },
-  "shown": 48
+  "shown": 50
  },
  "rule-change-stale-wording": {
   "applied": 9,
@@ -2652,7 +2660,7 @@
    "gym-bro-3": 0,
    "planning": 0
   },
-  "shown": 30
+  "shown": 31
  },
  "sales-playbook": {
   "applied": 2,
@@ -2768,7 +2776,7 @@
    "babber-music": 1,
    "planning": 0
   },
-  "shown": 4
+  "shown": 5
  },
  "sim-webview-inspector-bridge": {
   "applied": 1,
@@ -2924,7 +2932,7 @@
    "video-blade-2": 1,
    "video-blade-test": 0
   },
-  "shown": 65
+  "shown": 67
  },
  "stand-copy-restart-before-record": {
   "applied": 5,
@@ -3014,7 +3022,7 @@
    "video-blade-2": 0,
    "video-blade-test": 0
   },
-  "shown": 85
+  "shown": 86
  },
  "stuck-frame-check-the-transition-code": {
   "applied": 0,
@@ -3038,7 +3046,7 @@
    "gym-bro-3": 0,
    "planning": 0
   },
-  "shown": 25
+  "shown": 26
  },
  "subagent-model-fallback": {
   "applied": 6,
@@ -3057,7 +3065,7 @@
    "video-blade-2": 4,
    "video-blade-test": 0
   },
-  "shown": 29
+  "shown": 30
  },
  "subagent-returns-text-not-files": {
   "applied": 4,
@@ -3072,7 +3080,7 @@
    "planning": 0,
    "video-blade-2": 1
   },
-  "shown": 32
+  "shown": 33
  },
  "swiftpm-binary-artifact-hang": {
   "applied": 1,
@@ -3137,7 +3145,7 @@
    "game-2": 0,
    "gym-bro-3": 0
   },
-  "shown": 11
+  "shown": 12
  },
  "testclient-sse-get-never-returns": {
   "applied": 0,
@@ -3180,7 +3188,7 @@
    "gym-bro-3": 0,
    "planning": 0
   },
-  "shown": 28
+  "shown": 30
  },
  "timer-state-from-wall-clock": {
   "applied": 1,
@@ -3218,7 +3226,7 @@
    "video-blade-2": 1,
    "video-blade-test": 0
   },
-  "shown": 44
+  "shown": 45
  },
  "tool-written-escapes": {
   "applied": 0,
@@ -3294,7 +3302,7 @@
    "calibri": 0,
    "gym-bro-3": 0
   },
-  "shown": 16
+  "shown": 17
  },
  "untracked-build-artifacts": {
   "applied": 0,
@@ -3517,7 +3525,7 @@
  "zsh-pipestatus-lowercase": {
   "applied": 1,
   "last_applied": "2026-12-02",
-  "last_shown": "2026-12-20",
+  "last_shown": "2026-12-22",
   "projects": {
    "Opus-version": 0,
    "babber-music": 1,
@@ -3525,7 +3533,7 @@
    "gym-bro-3": 0,
    "planning": 0
   },
-  "shown": 12
+  "shown": 13
  },
  "zsh-var-command-no-split": {
   "applied": 2,
